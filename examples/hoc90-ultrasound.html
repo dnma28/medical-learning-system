@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vì sao siêu âm cần gel? · HỌC 90</title>
+<style>
+:root { color-scheme: light; --ink:#182c2b; --muted:#4b6260; --line:#d4e2dc; --paper:#fff; --accent:#075b4a; --mint:#e7f5ee; --rust:#a34424 }
+* { box-sizing:border-box }
+body { margin:0; background:#f3f7f3; color:var(--ink); font:1rem/1.55 system-ui,sans-serif }
+main { width:min(100% - 32px, 640px); margin:28px auto 48px }
+header { padding:6px 2px 20px }
+h1,h2,p { margin:0 0 12px }
+h1 { font-family:Georgia,serif; font-size:clamp(2rem,8vw,3.4rem); line-height:1.1; letter-spacing:-.035em }
+h2 { font-size:1.2rem }
+.kicker { font-size:.82rem; color:var(--accent); font-weight:750; letter-spacing:.055em }
+.muted, figcaption { color:var(--muted); font-size:.93rem }
+section { margin:0 0 14px; padding:clamp(14px,4vw,23px); border:1px solid var(--line); background:var(--paper); border-radius:16px }
+button, summary, label { cursor:pointer }
+button, textarea { font:inherit }
+button { min-height:44px; border-radius:9px; padding:8px 14px; border:1px solid var(--accent); color:var(--accent); background:white; font-weight:650 }
+button[type=submit], button[aria-pressed=true] { color:white; background:var(--accent) }
+:focus-visible { outline:3px solid #d37b29; outline-offset:4px }
+legend { font-weight:650; padding:0 }
+fieldset { margin:0 0 12px; padding:0; border:0 }
+.choice { display:flex; align-items:center; min-height:44px; gap:8px }
+.choice input { width:18px; height:18px; accent-color:var(--accent) }
+.feedback { margin-top:12px; font-weight:625 }
+.feedback:empty { display:none }
+.controls { display:flex; flex-wrap:wrap; gap:8px }
+figure { margin:12px 0 }
+svg { display:block; width:100%; height:auto; background:#f4f9f6; border:1px solid var(--line); border-radius:12px }
+svg text { font:600 13px system-ui,sans-serif; fill:var(--ink) }
+.flow { stroke-dasharray:10 6; animation:flow 1s linear infinite }
+@keyframes flow { to { stroke-dashoffset:-32 } }
+@media(prefers-reduced-motion:reduce) { .flow { animation:none } }
+.result { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 }
+.metric { padding:8px 10px; border-radius:8px; background:var(--mint); font-variant-numeric:tabular-nums }
+.metric strong { display:block; font-size:1.28rem }
+.track { height:10px; border-radius:10px; background:var(--accent); overflow:hidden; border:1px solid var(--line) }
+.track span { display:block; background:var(--rust); height:100% }
+textarea { display:block; width:100%; padding:10px; margin:5px 0 12px; border:1px solid #809c93; border-radius:8px }
+details { margin:12px 0; color:var(--muted) }
+summary { min-height:44px; display:list-item; padding:9px 0; color:var(--accent); font-weight:650 }
+a { color:var(--accent); text-underline-offset:.17em }
+[hidden] { display:none !important }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="kicker">HỌC 90 · CAMERON · CHƯƠNG 9</p>
+  <h1>Vì sao siêu âm cần gel?</h1>
+  <p class="muted">Dự đoán sóng đi về đâu khi gặp một mặt phân cách.</p>
+</header>
+<section id="prediction">
+  <h2>Dự đoán trước khi xem</h2>
+  <form id="predict">
+    <fieldset>
+      <legend>Nếu thay khe không khí bằng một lớp tiếp xúc có trở kháng gần với mô, điều gì xảy ra ở mặt phân cách?</legend>
+      <label class="choice"><input type="radio" name="answer" value="more" required> Phản xạ nhiều hơn</label>
+      <label class="choice"><input type="radio" name="answer" value="less"> Phản xạ ít hơn</label>
+      <label class="choice"><input type="radio" name="answer" value="same"> Phản xạ như cũ</label>
+    </fieldset>
+    <button type="submit">Kiểm tra dự đoán</button>
+  </form>
+  <p class="feedback" id="prediction-feedback" role="status"></p>
+  <button id="hint" type="button" hidden>Gợi ý</button>
+</section>
+<section id="experiment" hidden>
+  <h2 tabindex="-1" id="experiment-title">Thử ở mặt phân cách</h2>
+  <div class="controls" aria-label="Môi trường thứ nhất">
+    <button type="button" data-material="air" aria-pressed="true">Không khí</button>
+    <button type="button" data-material="water" aria-pressed="false">Nước</button>
+    <button type="button" data-material="matched" aria-pressed="false">Khớp hoàn toàn</button>
+  </div>
+  <figure>
+    <svg viewBox="0 0 360 155" aria-labelledby="wave-title" role="img">
+      <title id="wave-title">Sơ đồ hướng của sóng tới, phản xạ và truyền qua</title>
+      <defs>
+        <marker id="forward" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 6 3 0 6Z" fill="#075b4a"/></marker>
+        <marker id="back" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 6 3 0 6Z" fill="#a34424"/></marker>
+      </defs>
+      <path d="M180 17V139" stroke="#8da9a0" stroke-dasharray="4 4" />
+      <text id="medium" x="15" y="28">Không khí</text><text x="200" y="28">Mô mềm giả định</text>
+      <text x="15" y="62">Sóng tới</text><text id="reflected-label" x="15" y="122">Phản xạ</text>
+      <text id="transmitted-label" x="200" y="85">Truyền qua</text>
+      <path class="flow" d="M16 76H174" stroke="#075b4a" stroke-width="3" marker-end="url(#forward)"/>
+      <path class="flow" id="reflected-arrow" d="M174 95H16" stroke="#a34424" stroke-width="3" marker-end="url(#back)"/>
+      <path class="flow" id="transmitted-arrow" d="M187 100H340" stroke="#075b4a" stroke-width="3" marker-end="url(#forward)"/>
+    </svg>
+    <figcaption>Mũi tên chỉ hướng. Hai đường bên trái được tách ra để dễ nhìn. Đọc tỷ lệ cường độ bên dưới.</figcaption>
+  </figure>
+  <div class="result" aria-live="polite">
+    <div class="metric">Phản xạ <strong id="reflection"></strong></div>
+    <div class="metric">Truyền qua <strong id="transmission"></strong></div>
+  </div>
+  <div class="track" aria-hidden="true"><span id="reflection-bar"></span></div>
+  <p class="muted" id="impedances"></p>
+  <details>
+    <summary>Công thức, giả định và nguồn</summary>
+    <p>Cường độ phản xạ R = [(Z₂ − Z₁)/(Z₂ + Z₁)]². Tỷ phần truyền qua T = 1 − R. Mô hình dùng một mặt phân cách phẳng, sóng tới vuông góc và bỏ qua hấp thụ. Nước đại diện cho môi trường có Z gần mô. Mô phỏng chỉ tính tại mặt phân cách này.</p>
+    <p>Cameron, <em>Physical Agents in Rehabilitation</em>, ấn bản 6, chương 9, mục <em>Thermal Effects</em>, tr. 178–179 (PDF 192–193). Hình 9.15 minh họa sóng tới và sóng phản xạ ở góc xiên. Bạn có thể so sánh với trường hợp vuông góc đang xem.</p>
+    <!-- DRIVE_SOURCE_LINK -->
+    <p>Bản Cameron ở tr. 178 mô tả chiều lớn–nhỏ của Z không khí và da ngược với số liệu âm học. Công thức và số liệu đối chiếu vẫn cho thấy chênh lệch lớn làm phản xạ gần toàn bộ. <a href="https://socr.umich.edu/BPAD1/BPAD1_notes/BPAD1_Chap03_UltrasoundPhotoacoustic.html">University of Michigan · §3.1.3, phương trình 7 và Hình 1</a></p>
+  </details>
+</section>
+<section id="practice" hidden>
+  <h2>Giải thích và thử biến thể</h2>
+  <label for="feynman">Viết hai câu giải thích cho bạn cùng lớp vì sao loại bỏ lớp khí giúp sóng vào mô.</label>
+  <textarea id="feynman" rows="3" maxlength="500"></textarea>
+  <form id="retest">
+    <fieldset>
+      <legend>Giữ Z₂ = 1. Nếu Z₁ lần lượt là 0,5 và 2, hai mặt phân cách phản xạ thế nào?</legend>
+      <label class="choice"><input type="radio" name="answer" value="low" required> Z₁ = 0,5 phản xạ nhiều hơn</label>
+      <label class="choice"><input type="radio" name="answer" value="high"> Z₁ = 2 phản xạ nhiều hơn</label>
+      <label class="choice"><input type="radio" name="answer" value="same"> Hai trường hợp phản xạ như nhau</label>
+    </fieldset>
+    <button type="submit">Kiểm tra biến thể</button>
+  </form>
+  <p class="feedback" id="retest-feedback" role="status"></p>
+  <p class="muted" id="delayed" hidden>Ôn lại sau 24–48 giờ. Không xem công thức, dự đoán hướng thay đổi của phản xạ khi một bọt khí xuất hiện giữa hai bề mặt.</p>
+  <p class="muted" id="checkpoint-instructions" hidden>Đưa bản tự giải thích và câu trả lời lần đầu vào cuộc trò chuyện để gia sư kiểm tra lập luận. Bài thử tự chấm lựa chọn, còn mức M0–M7 cần bằng chứng trả lời độc lập.</p>
+</section>
+<noscript><p>Bật JavaScript để dùng mô phỏng. Nội dung và hình gốc nằm ở chương 9, tr. 178–179 của Cameron, ấn bản 6.</p></noscript>
+</main>
+<script>
+const get = (id) => document.getElementById(id);
+const materials = {
+  air: {name: 'Không khí', z: 0.0004116},
+  water: {name: 'Nước', z: 1.48},
+  matched: {name: 'Môi trường khớp Z', z: 1.63}
+};
+const zTissue = 1.63;
+const reflect = (z1, z2) => ((z2 - z1) / (z2 + z1)) ** 2;
+const percent = (value) => value.toLocaleString('vi-VN', {
+  style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2
+});
+
+function draw(key) {
+  const medium = materials[key];
+  const r = reflect(medium.z, zTissue);
+  get('medium').textContent = medium.name;
+  get('reflection').textContent = percent(r);
+  get('transmission').textContent = percent(1 - r);
+  get('reflection-bar').style.width = r * 100 + '%';
+  get('reflected-arrow').style.visibility = r === 0 ? 'hidden' : 'visible';
+  get('reflected-label').style.visibility = r === 0 ? 'hidden' : 'visible';
+  get('impedances').textContent = 'Z₁ = ' + medium.z.toLocaleString('vi-VN', {
+    maximumFractionDigits: 7
+  }) + ' · Z₂ = 1,63 MRayl';
+  document.querySelectorAll('[data-material]').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.material === key);
+  });
+}
+
+const hints = [
+  'So sánh độ chênh giữa hai môi trường trước và sau khi thay lớp khí.',
+  'Sóng phản xạ mạnh hơn khi trở kháng tương đối khác nhau nhiều hơn. Hãy thử lại.'
+];
+let hintCount = 0;
+get('hint').addEventListener('click', () => {
+  get('prediction-feedback').textContent = hints[hintCount++];
+  get('hint').hidden = hintCount === hints.length;
+});
+get('predict').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const correct = new FormData(event.currentTarget).get('answer') === 'less';
+  if (!correct) {
+    get('prediction-feedback').textContent = 'Hãy thử lại và giải thích dựa trên mặt phân cách.';
+    get('hint').hidden = hintCount === hints.length;
+    return;
+  }
+  get('prediction-feedback').textContent = 'Phản xạ giảm. So sánh không khí với nước để kiểm tra cơ chế.';
+  get('hint').hidden = true;
+  event.currentTarget.querySelector('fieldset').disabled = true;
+  event.currentTarget.querySelector('button').disabled = true;
+  get('experiment').hidden = false;
+  get('practice').hidden = false;
+  draw('air');
+  get('experiment-title').focus();
+});
+document.querySelectorAll('[data-material]').forEach((button) => {
+  button.addEventListener('click', () => draw(button.dataset.material));
+});
+get('retest').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const answer = new FormData(event.currentTarget).get('answer');
+  const correct = answer === 'same';
+  get('retest-feedback').textContent = correct
+    ? 'Đúng. Tỷ số trước khi bình phương là 1/3 và −1/3. Cường độ phản xạ bằng nhau.'
+    : 'So sánh tỷ số chênh lệch chia cho tổng ở hai trường hợp, rồi thử lại.';
+  get('delayed').hidden = !correct;
+  get('checkpoint-instructions').hidden = !correct;
+});
+</script>
+</body>
+</html>
