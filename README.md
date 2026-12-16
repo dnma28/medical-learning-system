@@ -108,6 +108,10 @@ Multimodal evidence types include text, image, table, and equation records. Furt
 
 ## Development
 
+For the personal Windows learning interface, see [HỌC 90 on Windows](BAT-DAU.md).
+The desktop app uses the Direct Source PDF reader and keeps its local learner profile
+separate from the Supabase runtime.
+
 ```bash
 git clone https://github.com/dnma28/medical-learning-system.git
 cd medical-learning-system

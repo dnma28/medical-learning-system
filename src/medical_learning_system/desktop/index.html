@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>HỌC 90 • Học nền tảng y học</title>
+<style>
+:root { --ink:#182724; --muted:#52635e; --accent:#135648; --green:#e5f0e9; --paper:#f4f6f2; --white:#fff; --line:#d6dfd8; --warm:#fff4df; --amber:#684607; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 "Segoe UI",system-ui,sans-serif; }
+button,input,textarea,select { font:inherit; }
+button { cursor:pointer; }
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible { outline:3px solid #307e67; outline-offset:3px; }
+button:disabled { opacity:.55; cursor:default; }
+a { color:var(--accent); }
+header { display:flex; align-items:center; gap:20px; justify-content:space-between; padding:14px max(24px,calc((100vw - 1120px)/2)); background:#12392f; color:white; }
+.brand { display:flex; align-items:center; gap:12px; white-space:nowrap; font-size:18px; font-weight:750; }
+.brand span { border:1px solid #7ba899; border-radius:8px; padding:2px 8px; }
+nav { display:flex; gap:6px; flex-wrap:wrap; }
+nav button { background:transparent; color:#edf8f0; border:0; padding:7px 12px; border-radius:8px; }
+nav button[aria-current="page"],nav button:hover { background:#295647; }
+main { max-width:1168px; padding:32px 24px 56px; margin:auto; }
+h1,h2,h3,p,ol { margin:0; }
+h1 { font-size:clamp(31px,5vw,49px); letter-spacing:-.045em; line-height:1.12; }
+h2 { font-size:23px; line-height:1.25; letter-spacing:-.025em; }
+h3 { font-size:18px; line-height:1.35; }
+p+p { margin-top:8px; }
+.hero { background:var(--green); border:1px solid #c9dcd0; border-radius:20px; padding:32px; margin:14px 0 21px; }
+.hero p { max-width:690px; margin:10px 0 18px; }
+.eyebrow { font-size:13px; color:var(--accent); font-weight:750; }
+.muted,small { color:var(--muted); }
+.section-title { margin:24px 0 12px; }
+.grid { display:grid; gap:14px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr); gap:18px; align-items:start; margin-top:20px; }
+.stack { display:grid; gap:14px; }
+.card { background:white; border:1px solid var(--line); border-radius:15px; padding:19px; overflow-wrap:anywhere; }
+.card p { margin:7px 0 13px; }
+.card blockquote { margin:14px 0; padding-left:12px; border-left:3px solid #90bcaa; white-space:pre-wrap; max-height:400px; overflow:auto; }
+.button { display:inline-block; border:1px solid #adc2b8; padding:8px 13px; border-radius:8px; background:white; color:var(--accent); font-weight:700; line-height:1.35; text-decoration:none; }
+.button:hover { background:#eef5f0; }
+.primary { background:var(--accent); border-color:var(--accent); color:white; }
+.primary:hover { background:#11453b; }
+.actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+.status { display:inline-block; padding:2px 8px; border-radius:6px; color:var(--accent); background:#edf4ee; font-size:13px; }
+.alert { padding:12px 15px; background:var(--warm); color:var(--amber); border-radius:9px; }
+.alert:empty { display:none; }
+label { display:grid; gap:4px; font-weight:650; }
+input,textarea,select { color:var(--ink); background:#fbfcfa; width:100%; padding:8px 10px; border:1px solid #a9b9b0; border-radius:8px; }
+textarea { min-height:105px; resize:vertical; }
+.form-grid { display:grid; gap:10px; grid-template-columns:1fr 1fr; }
+.full { grid-column:1/-1; }
+.confirm { display:flex; align-items:center; gap:8px; font-weight:500; }
+.confirm input { width:auto; }
+.page-image { width:100%; height:auto; border:1px solid var(--line); margin-top:12px; }
+.question { font-size:20px; font-weight:680; margin-top:12px; }
+.stages { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 14px; }
+.stage { border-radius:6px; background:#eff2ef; color:var(--muted); font-size:12px; padding:4px 7px; }
+.stage[aria-current="step"] { background:#d4ebde; color:#0c4939; font-weight:750; }
+.timer { display:flex; gap:12px 24px; flex-wrap:wrap; align-items:center; margin:14px 0; }
+.timer .actions { margin-top:0; }
+.timer-value { display:block; font-size:25px; font-weight:750; line-height:1.2; font-variant-numeric:tabular-nums; }
+.timer [data-expired="true"] { color:var(--amber); }
+.timer-status { flex-basis:100%; }
+ol { padding-left:24px; }
+[hidden] { display:none !important; }
+@media(max-width:760px) {
+ header { padding:11px 15px; flex-wrap:wrap; gap:8px; }
+ main { padding:23px 14px 40px; }
+ .hero { padding:24px 18px; }
+ .grid,.layout { grid-template-columns:1fr; }
+}
+@media(max-width:400px) { .form-grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span>90</span> Học nền tảng y học</div>
+  <nav aria-label="Điều hướng">
+    <button type="button" data-view="home">Buổi học</button>
+    <button type="button" data-view="library">Thư viện</button>
+    <button type="button" data-view="review">Ôn lỗ hổng</button>
+    <button type="button" data-view="backup">Sao lưu</button>
+  </nav>
+</header>
+<p id="storage-warning" class="alert" role="alert" hidden>Trình duyệt đang chặn lưu trữ hoặc đã đầy. Hãy xuất bản sao trước khi đóng trang.</p>
+<main id="app"></main>
+<template id="source-template">
+  <section class="card">
+    <h2>Thêm đoạn sách gốc</h2>
+    <p class="muted">Chọn các trang PDF bạn muốn học, sau đó đối chiếu đoạn trích với trang gốc.</p>
+    <form id="source-form" class="form-grid">
+      <label class="full">Lĩnh vực <select name="domain"></select></label>
+      <label class="full">Chủ đề <input name="topic" required maxlength="140"></label>
+      <label>Tên sách <input name="book" required maxlength="150"></label>
+      <label>Ấn bản <input name="edition" required maxlength="80"></label>
+      <label>Chương hoặc mục <input name="chapter" required maxlength="140"></label>
+      <label>Trang in hoặc hình/bảng <input name="page" maxlength="100"></label>
+      <label class="full">Link file gốc trên Drive (nếu có) <input name="url" type="url" maxlength="600" placeholder="https://drive.google.com/…"></label>
+      <label class="full">Chọn PDF từ máy <input type="file" id="source-pdf" accept="application/pdf,.pdf"></label>
+      <label>Trang PDF đầu <input id="pdf-first" type="number" min="1" step="1" value="1"></label>
+      <label>Trang PDF cuối <input id="pdf-last" type="number" min="1" step="1" placeholder="Mặc định như trang đầu"></label>
+      <div class="full actions"><button id="read-pdf" class="button" type="button">Đọc trang PDF</button></div>
+      <div class="full stack" id="pdf-options"></div>
+      <label class="full">Đoạn sách đã đối chiếu <textarea name="passage" required maxlength="12000"></textarea></label>
+      <label class="full confirm"><input name="checked" type="checkbox" required> Tôi đã kiểm tra đoạn trích với trang gốc</label>
+      <div class="full actions"><button class="button primary" type="submit">Lưu nguồn</button></div>
+      <p class="alert full" id="source-error" role="alert"></p>
+    </form>
+  </section>
+</template>
+<script>
+"use strict";
+const storageKey = "hoc90.desktop.v1";
+const domains = [
+  ["math", "Toán học"],
+  ["physics", "Vật lý"],
+  ["chemistry", "Hóa học"],
+  ["medicine", "Y học và PHCN"],
+  ["", "Chưa phân loại"]
+];
+const foundations = [
+  ["Toán học", "Tỷ lệ, hàm số, đồ thị, logarit và lượng giác.", "Nối sang nồng độ, thang pH và phân tích chuyển động."],
+  ["Vật lý", "Đo lường, lực, năng lượng, nhiệt, chất lưu, điện và sóng.", "Nối sang cơ sinh học, tuần hoàn, điện sinh lý và sóng siêu âm."],
+  ["Hóa học", "Nguyên tử, liên kết, mol, dung dịch, axit–bazơ và cân bằng.", "Nối sang dịch cơ thể, hệ đệm và hóa sinh."]
+];
+const steps = ["Tổng quan", "Tự nhớ lại", "Tự giải thích", "Kiểm tra lại"];
+const studyMinutes = [5, 10, 55, 20];
+const reviewMinutes = [0, 5, 10, 10];
+const reviewIntervals = [1, 3, 7];
+const minute = 60000;
+const day = 24 * 60 * minute;
+const hints = [
+  "Gọi tên đối tượng, trạng thái ban đầu và kết quả cần giải thích.",
+  "Viết một chuỗi ‘điều kiện → thay đổi → kết quả’. Đánh dấu mắt xích bạn chưa chắc.",
+  "Đọc lại đoạn gốc bên cạnh. Tìm câu hỗ trợ từng mắt xích. Ghi riêng điều bạn đang suy luận.",
+  "Đổi hoặc bỏ một điều kiện trong chuỗi, rồi dự đoán kết quả. Đối chiếu với đoạn gốc và nêu điểm còn thiếu."
+];
+const app = document.getElementById("app");
+let storageAvailable = true;
+let state = { sources:[], sessions:[], events:[], active:null };
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    if (validState(parsed)) state = parsed;
+  }
+} catch { storageAvailable = false; }
+let view = "home";
+let timerTick;
+
+function validDriveLink(value) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["drive.google.com","docs.google.com"].includes(url.hostname)
+      && !url.username && !url.password && !url.port && url.pathname !== "/";
+  } catch { return false; }
+}
+
+function validState(data) {
+  if (!data || !Array.isArray(data.sources) || !Array.isArray(data.sessions)
+      || !Array.isArray(data.events ?? [])) return false;
+  const ids = new Set();
+  for (const source of data.sources) {
+    if (!source || typeof source.id !== "string" || ids.has(source.id)
+        || !["topic","book","edition","chapter","page","passage","url"].every(key => typeof source[key] === "string")
+        || !validDriveLink(source.url)) return false;
+    const locator = source.locator;
+    if (locator && (!/^[a-f0-9]{64}$/.test(locator.sha256)
+        || !Number.isInteger(locator.page) || locator.page < 1
+        || !Array.isArray(locator.blocks) || !locator.blocks.every(block => Number.isInteger(block) && block >= 0))) return false;
+    ids.add(source.id);
+  }
+  const sessionIds = new Set();
+  for (const session of data.sessions) {
+    if (!session || typeof session.id !== "string" || sessionIds.has(session.id) || !ids.has(session.sourceId)
+        || !Number.isInteger(session.stage) || session.stage < 0 || session.stage > 4
+        || !["draft","retestDraft","attempt","retest","gap","priorGap"].every(key => typeof session[key] === "string")) return false;
+    const timer = session.timer;
+    if (timer && (![timer.elapsed, timer.minutes].every(items => Array.isArray(items)
+        && items.length === 4 && items.every(value => Number.isFinite(value) && value >= 0))
+        || (timer.startedAt !== null && !Number.isFinite(timer.startedAt)))) return false;
+    sessionIds.add(session.id);
+  }
+  return data.active === null || sessionIds.has(data.active);
+}
+
+function persist() {
+  try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+  catch {
+    storageAvailable = false;
+    document.getElementById("storage-warning").hidden = false;
+  }
+}
+function make(tag, content = "", className = "") {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+function button(label, action, primary = false) {
+  const node = make("button", label, primary ? "button primary" : "button");
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
+}
+function card(title, description) {
+  const node = make("section", "", "card");
+  node.append(make("h2", title));
+  if (description) node.append(make("p", description, "muted"));
+  return node;
+}
+function navigate(destination) {
+  if (view === "session" && destination !== "session") pauseTimer(getSession(state.active));
+  view = destination;
+  render();
+  window.scrollTo(0, 0);
+  app.querySelector("h1")?.focus({preventScroll:true});
+}
+function getSource(id) { return state.sources.find(source => source.id === id); }
+function getSession(id) { return state.sessions.find(session => session.id === id); }
+function createId() { return crypto.randomUUID(); }
+function openSession(session) {
+  if (state.active !== session.id) pauseTimer(getSession(state.active));
+  state.active = session.id;
+  persist();
+  navigate("session");
+}
+function createSession(source, prior) {
+  const session = {
+    id:createId(), sourceId:source.id, stage:prior ? 1 : 0,
+    draft:"", retestDraft:"", attempt:"", retest:"",
+    hint:0, gap:"", priorGap:prior?.gap || "", priorId:prior?.id, route:"", result:""
+  };
+  state.sessions.push(session);
+  return session;
+}
+function startSession(source, prior, nextReview) {
+  const session = createSession(source, prior);
+  if (nextReview) session.nextReviewId = nextReview.id;
+  openSession(session);
+}
+function timerFor(session) {
+  const previous = state.sessions.slice(0, state.sessions.indexOf(session))
+    .findLast(item => item.sourceId === session.sourceId && item.stage === 4);
+  session.timer ??= {
+    elapsed:[0, 0, 0, 0],
+    minutes:[...(session.priorId || session.priorGap || previous ? reviewMinutes : studyMinutes)],
+    startedAt:null
+  };
+  return session.timer;
+}
+function pauseTimer(session, now = Date.now()) {
+  const timer = session?.timer;
+  if (!timer || timer.startedAt === null || session.stage >= steps.length) return;
+  timer.elapsed[session.stage] += Math.max(0, now - timer.startedAt);
+  timer.startedAt = null;
+  persist();
+}
+function clock(milliseconds) {
+  const seconds = Math.ceil(Math.abs(milliseconds) / 1000);
+  return (milliseconds < 0 ? "+" : "") + String(Math.floor(seconds / 60)).padStart(2,"0")
+    + ":" + String(seconds % 60).padStart(2,"0");
+}
+function renderTimer(session) {
+  const timer = timerFor(session);
+  const panel = make("section", "", "card timer");
+  panel.setAttribute("aria-label", "Bộ đếm thời gian học");
+  const total = make("div", "Cả buổi");
+  const totalValue = make("span", "", "timer-value");
+  total.append(totalValue);
+  const current = make("div", "Chặng hiện tại");
+  const stageValue = make("span", "", "timer-value");
+  current.append(stageValue);
+  const status = make("small", "", "muted timer-status");
+  status.setAttribute("role", "status");
+  const actions = make("div", "", "actions");
+  const toggle = button("", () => {
+    if (timer.startedAt === null) timer.startedAt = Date.now();
+    else pauseTimer(session);
+    persist();
+    update();
+  }, true);
+  actions.append(toggle, button("+5 phút cho chặng", () => {
+    timer.minutes[session.stage] += 5;
+    persist();
+    update();
+  }));
+  function update() {
+    const active = timer.startedAt !== null;
+    const interval = active ? Math.max(0, Date.now() - timer.startedAt) : 0;
+    const remaining = timer.minutes[session.stage] * minute - timer.elapsed[session.stage] - interval;
+    const totalRemaining = timer.minutes.reduce((sum, value) => sum + value * minute, 0)
+      - timer.elapsed.reduce((sum, value) => sum + value, 0) - interval;
+    totalValue.textContent = clock(totalRemaining);
+    stageValue.textContent = clock(remaining);
+    totalValue.dataset.expired = String(totalRemaining <= 0);
+    stageValue.dataset.expired = String(remaining <= 0);
+    toggle.textContent = active ? "Tạm dừng" : (timer.elapsed.some(Boolean) ? "Tiếp tục đếm" : "Bắt đầu đếm");
+    let message = active ? "Đồng hồ đang chạy." : "Đồng hồ đang dừng.";
+    if (session.stage === 1 && timer.elapsed[1] + interval >= 5 * minute) {
+      message = "Đã thử nhớ 5 phút. Nếu còn kẹt, hãy chuyển sang tìm kiến thức tiên quyết.";
+    }
+    if (remaining <= 0) message = "Hết mốc chặng. Bạn có thể thêm thời gian hoặc chọn bước tiếp theo.";
+    if (status.textContent !== message) status.textContent = message;
+  }
+  panel.append(total, current, actions, status);
+  update();
+  timerTick = setInterval(update, 250);
+  return panel;
+}
+function scheduleReview(session, now) {
+  const prior = getSession(session.priorId);
+  const independent = session.result === "self-reported" && !session.hint && !session.blocked;
+  const early = prior?.dueAt > now;
+  if (early && independent) {
+    session.reviewLevel = prior.reviewLevel;
+    session.dueAt = prior.dueAt;
+    return;
+  }
+  const level = independent && Number.isInteger(prior?.reviewLevel)
+    ? Math.min(prior.reviewLevel + 1, reviewIntervals.length - 1) : 0;
+  session.reviewLevel = level;
+  session.dueAt = now + reviewIntervals[level] * day;
+  if (early) session.dueAt = Math.min(session.dueAt, prior.dueAt);
+}
+function reviewDate(timestamp) {
+  return new Intl.DateTimeFormat("vi-VN", {dateStyle:"medium",timeStyle:"short"}).format(timestamp);
+}
+function pageTitle(title, subtitle) {
+  const heading = make("h1", title);
+  heading.tabIndex = -1;
+  app.append(heading);
+  if (subtitle) app.append(make("p", subtitle, "muted"));
+}
+function renderHome() {
+  const current = getSession(state.active);
+  const source = current && getSource(current.sourceId);
+  const resumable = current && current.stage < 4 && source;
+  const hero = make("section", "", "hero");
+  hero.append(make("span", "HỌC 90 trên máy này", "eyebrow"));
+  const heading = make("h1", resumable ? "Tiếp tục buổi học" : "Bắt đầu từ nền tảng");
+  heading.tabIndex = -1;
+  hero.append(heading);
+  hero.append(make("p", resumable
+    ? source.topic + " · Checkpoint: " + steps[current.stage]
+    : "Chọn một đoạn sách gốc. Nhìn tổng quan, tự nhớ lại, rồi dựng dần lời giải từ các điều kiện và cơ chế trong đoạn sách."));
+  hero.append(resumable
+    ? button("Mở checkpoint", () => openSession(current), true)
+    : button(state.sources.length ? "Chọn chủ đề để học" : "Thêm nguồn học đầu tiên", () => navigate("library"), true));
+  app.append(hero);
+  const grid = make("div", "", "grid");
+  const choices = [
+    ["Học kiến thức mới", "Xem vị trí của chủ đề trong chương rồi học từng bước.", "Chọn chủ đề", "library"],
+    ["Ôn kiến thức cũ", "Mở lỗ hổng đã ghi hoặc tự ôn lại một chủ đề đã học.", "Mở mục ôn", "review"],
+    ["Tra cứu câu hỏi", "Tìm chủ đề, tên sách hoặc từ khóa trong các đoạn đã lưu.", "Tìm trong thư viện", "search"]
+  ];
+  for (const [title, description, label, destination] of choices) {
+    const item = card(title, description);
+    item.append(button(label, () => navigate(destination)));
+    grid.append(item);
+  }
+  app.append(grid);
+}
+function domainName(value) {
+  return domains.find(([id]) => id === value)?.[1] ?? "Chưa phân loại";
+}
+function fillDomains(select, includeAll = false) {
+  const choices = includeAll ? [["all", "Mọi lĩnh vực"], ...domains] : domains;
+  for (const [value, label] of choices) {
+    const option = make("option", label);
+    option.value = value;
+    select.append(option);
+  }
+  select.value = includeAll ? "all" : "";
+}
+function sourceLink(title, url) {
+  const link = make("a", title);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+function sourceCard(source, onDomainChange) {
+  const item = card(source.topic, [domainName(source.domain), source.book, source.edition, source.chapter, source.page].join(" · "));
+  const latest = state.sessions.findLast(session => session.sourceId === source.id);
+  if (latest && latest.stage < steps.length) item.append(button("Tiếp tục chủ đề", () => openSession(latest)));
+  else item.append(button(latest ? "Ôn chủ đề" : "Bắt đầu học", () => startSession(source, latest)));
+  if (onDomainChange) {
+    const classification = document.createElement("details");
+    classification.className = "section-title";
+    const label = make("label", "Lĩnh vực của đoạn sách");
+    const select = document.createElement("select");
+    fillDomains(select);
+    select.value = source.domain || "";
+    select.addEventListener("change", () => {
+      source.domain = select.value;
+      persist();
+      onDomainChange();
+    });
+    label.append(select);
+    classification.append(make("summary", "Đổi lĩnh vực"), label);
+    item.append(classification);
+  }
+  return item;
+}
+function renderLibrary(onlySearch) {
+  pageTitle(onlySearch ? "Tra cứu câu hỏi" : "Thư viện nền tảng",
+    "Tìm trong các đoạn sách bạn đã lưu theo từ khóa và lĩnh vực.");
+  const layout = make("div", "", onlySearch ? "stack section-title" : "layout");
+  const collection = make("section", "", "stack");
+  const filters = make("div", "", "form-grid");
+  const searchLabel = make("label", "Từ khóa");
+  const search = document.createElement("input");
+  search.type = "search";
+  search.placeholder = "Ví dụ: tên chương hoặc thuật ngữ";
+  searchLabel.append(search);
+  const domainLabel = make("label", "Lọc lĩnh vực");
+  const domainFilter = document.createElement("select");
+  fillDomains(domainFilter, true);
+  domainLabel.append(domainFilter);
+  filters.append(searchLabel, domainLabel);
+  const results = make("div", "", "stack");
+  const count = make("p", "", "muted");
+  count.setAttribute("aria-live", "polite");
+  collection.append(filters, count, results);
+  if (onlySearch) collection.append(button("Thêm đoạn sách gốc", () => navigate("library")));
+  function showResults() {
+    const query = search.value.trim().toLocaleLowerCase("vi");
+    const sources = state.sources.filter(source => (domainFilter.value === "all" || (source.domain || "") === domainFilter.value)
+      && [source.topic,source.book,source.chapter,source.passage].some(field => field.toLocaleLowerCase("vi").includes(query)));
+    count.textContent = sources.length ? sources.length + " đoạn sách phù hợp" :
+      (state.sources.length ? "Chưa tìm thấy đoạn phù hợp." : "Thư viện đang trống.");
+    results.replaceChildren(...sources.map(source => sourceCard(source, onlySearch ? null : () => {
+      showResults();
+      domainFilter.focus();
+    })));
+  }
+  search.addEventListener("input", showResults);
+  domainFilter.addEventListener("change", showResults);
+  showResults();
+  layout.append(collection);
+  if (!onlySearch) {
+    layout.append(renderSourceForm());
+  }
+  app.append(layout);
+  if (!onlySearch) {
+    const grid = make("div", "", "grid");
+    for (const [name, topics, connection] of foundations) {
+      const item = card(name, topics);
+      item.append(make("p", connection));
+      grid.append(item);
+    }
+    app.append(make("h2", "Từ nguyên lý đến ứng dụng", "section-title"), grid);
+  }
+}
+
+async function desktopRequest(path, body, contentType) {
+  const response = await fetch(path, {
+    method:"POST", headers:{"X-HOC90":"desktop","Content-Type":contentType}, body
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+
+function renderSourceForm() {
+  const node = document.getElementById("source-template").content.cloneNode(true);
+  const form = node.querySelector("form");
+  fillDomains(form.elements.domain);
+  const error = node.querySelector("#source-error");
+  const pdf = node.querySelector("#source-pdf");
+  const first = node.querySelector("#pdf-first");
+  const last = node.querySelector("#pdf-last");
+  const options = node.querySelector("#pdf-options");
+  const read = node.querySelector("#read-pdf");
+  const save = form.querySelector("[type=submit]");
+  const passage = form.elements.passage;
+  const url = form.elements.url;
+  let extracted = null;
+  let locator = null;
+  let readFailed = false;
+
+  function clearExtraction() {
+    if (locator) passage.value = "";
+    locator = null;
+    extracted = null;
+    readFailed = false;
+    passage.readOnly = false;
+    form.elements.checked.checked = false;
+    options.replaceChildren();
+  }
+  for (const field of [pdf, first, last, url]) field.addEventListener("change", clearExtraction);
+
+  read.addEventListener("click", async () => {
+    clearExtraction();
+    error.textContent = "";
+    const startPage = Number(first.value);
+    const lastPage = last.value ? Number(last.value) : startPage;
+    const match = url.value.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)(?:[/?#]|$)/);
+    if (!pdf.files[0] && !match) {
+      error.textContent = "Chọn PDF trên máy hoặc nhập link file PDF Drive.";
+      return;
+    }
+    if (!Number.isInteger(startPage) || !Number.isInteger(lastPage)
+        || startPage < 1 || lastPage < startPage || lastPage - startPage >= 12) {
+      error.textContent = "Chọn từ 1 đến 12 trang PDF theo đúng thứ tự.";
+      return;
+    }
+    const fields = [pdf, first, last, url, read, save];
+    for (const field of fields) field.disabled = true;
+    error.textContent = "Đang đọc PDF…";
+    try {
+      const query = new URLSearchParams({first:startPage, last:lastPage});
+      if (!pdf.files[0]) query.set("drive", match[1]);
+      extracted = await desktopRequest("/api/pdf?" + query, pdf.files[0] ?? "", "application/pdf");
+      if (!Array.isArray(extracted.evidence) || !extracted.evidence.length) throw new Error("Trang này chưa có đoạn văn đọc được.");
+      const label = make("label", "Chọn trang PDF");
+      const select = document.createElement("select");
+      for (const page of new Set(extracted.evidence.map(block => block.pdf_page))) {
+        const option = make("option", "Trang PDF " + page);
+        option.value = page;
+        select.append(option);
+      }
+      const preview = make("div", "", "stack");
+      label.append(select);
+      options.append(label, preview);
+      function choosePage() {
+        const page = Number(select.value);
+        const pageBlocks = extracted.evidence.filter(block => block.pdf_page === page && block.text);
+        const blocks = [];
+        let text = "";
+        for (const block of pageBlocks) {
+          const combined = text ? text + "\n\n" + block.text : block.text;
+          if (combined.length > 12000) break;
+          text = combined;
+          blocks.push(block.block_index);
+        }
+        passage.value = text;
+        passage.readOnly = true;
+        locator = {sha256:extracted.sha256, page, label:pageBlocks[0]?.page_label,
+          blocks, driveVerified:Boolean(extracted.drive_id)};
+        preview.replaceChildren(pageImageLink(locator));
+        form.elements.checked.checked = false;
+      }
+      select.addEventListener("change", choosePage);
+      choosePage();
+      error.textContent = "";
+    } catch (failure) {
+      readFailed = true;
+      error.textContent = failure.message || "Không đọc được PDF. Bạn có thể đối chiếu trang gốc và nhập đoạn sách thủ công.";
+    } finally {
+      for (const field of fields) field.disabled = false;
+    }
+  });
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const {domain = "", checked, ...fields} = Object.fromEntries(new FormData(form));
+    for (const key of Object.keys(fields)) fields[key] = fields[key].trim();
+    if (!checked || !["topic","book","edition","chapter","passage"].every(key => fields[key])) {
+      error.textContent = "Điền đủ thông tin và xác nhận đối chiếu đoạn gốc trước khi lưu.";
+      return;
+    }
+    if (pdf.files[0] && !locator && !readFailed) {
+      error.textContent = "Bấm Đọc trang PDF trước để ghi lại đúng trang và dấu vân tay của file.";
+      return;
+    }
+    if (!validDriveLink(fields.url) || (!locator && (!fields.page || !fields.url))) {
+      error.textContent = "Khi nhập thủ công, hãy điền trang và link file gốc trên Drive.";
+      return;
+    }
+    if (!fields.page) fields.page = "Trang PDF " + locator?.page;
+    state.sources.unshift({id:createId(), ...fields, domain, locator});
+    persist();
+    render();
+  });
+  return node;
+}
+
+function pageImageLink(locator) {
+  const link = sourceLink("Xem ảnh trang PDF " + locator.page, "/api/page/" + locator.sha256 + "/" + locator.page);
+  link.className = "button";
+  return link;
+}
+
+function renderBackup() {
+  pageTitle("Sao lưu");
+  const panel = card("Tiến độ và thư viện", "Tệp sao lưu chứa câu trả lời và đoạn sách đã lưu. Hãy giữ riêng cho bạn.");
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  const label = make("label", "Chọn tệp sao lưu để khôi phục");
+  label.append(input);
+  const feedback = make("p", "", "alert");
+  feedback.setAttribute("role", "status");
+  const download = button("Tải bản sao JSON", () => {
+    const file = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "HOC90-sao-luu-" + new Date().toISOString().slice(0, 10) + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }, true);
+  const restore = button("Khôi phục", async () => {
+    const file = input.files[0];
+    if (!file || file.size > 12 * 1024 * 1024) {
+      feedback.textContent = "Chọn một tệp sao lưu JSON hợp lệ (tối đa 12 MB).";
+      return;
+    }
+    try {
+      const data = JSON.parse(await file.text());
+      if (!validState(data)) throw new Error("Bản sao không đúng định dạng HỌC 90.");
+      if ((state.sources.length || state.sessions.length) &&
+          !window.confirm("Khôi phục sẽ thay thế hồ sơ đang mở. Bạn có thể hủy để xuất bản sao trước.")) return;
+      state = data;
+      for (const session of state.sessions) {
+        if (session.timer) session.timer.startedAt = null;
+      }
+      persist();
+      navigate("home");
+    } catch (failure) {
+      feedback.textContent = failure.message || "Không mở được tệp.";
+    }
+  });
+  const controls = make("div", "", "actions");
+  controls.append(download, restore);
+  panel.append(label, controls, feedback);
+  app.append(panel);
+
+}
+function renderReview() {
+  pageTitle("Ôn lỗ hổng", "Tự nhớ lại trước khi mở đoạn gốc. Ưu tiên chủ đề đã đến hạn ôn.");
+  const list = make("div", "", "stack section-title");
+  const completed = state.sessions.filter(session => session.stage === 4);
+  const latest = completed.filter(session => session === completed.findLast(item => item.sourceId === session.sourceId)
+    && !state.sessions.some(item => item.sourceId === session.sourceId && item.stage < 4));
+  latest.sort((first, second) => (first.dueAt || 0) - (second.dueAt || 0));
+  const inProgress = state.sessions.filter(session => session.stage < 4 && (session.priorId || session.priorGap));
+  for (const session of inProgress) {
+    const source = getSource(session.sourceId);
+    const item = card(source.topic, session.priorGap ? "Lượt ôn đang dở · " + session.priorGap : "Lượt ôn đang dở.");
+    item.append(button("Tiếp tục lượt ôn", () => openSession(session), true));
+    list.append(item);
+  }
+  const now = Date.now();
+  for (const session of latest) {
+    const source = getSource(session.sourceId);
+    const description = session.gap ? "Lỗ hổng đã ghi · " + session.gap : "Đã tự kiểm tra.";
+    const item = card(source.topic, description);
+    const early = session.dueAt > now;
+    const label = early ? "Ôn sớm" : "Làm lượt ôn";
+    const date = early ? "Hẹn ôn " + reviewDate(session.dueAt) : "Có thể ôn hôm nay";
+    item.append(make("p", date, "muted"), button(label, () => startSession(source, session), !early));
+    list.append(item);
+  }
+  if (latest.length >= 2) list.append(interleavingForm(latest));
+  if (!list.childElementCount) {
+    const item = card("Chưa có buổi để ôn", "Hoàn thành một buổi học để ghi lại điều bạn cần kiểm tra ở lượt sau.");
+    item.append(button("Về buổi học", () => navigate("home")));
+    list.append(item);
+  }
+  app.append(list);
+}
+function interleavingForm(sessions) {
+  const item = card("Ôn xen kẽ", "Chọn hai chủ đề đã học có liên quan hoặc dễ nhầm. Ôn lần lượt và so sánh điều kiện áp dụng ở câu cuối.");
+  const form = make("form", "", "stack");
+  function topicSelect(label) {
+    const field = make("label", label);
+    const select = document.createElement("select");
+    for (const session of sessions) {
+      const option = make("option", getSource(session.sourceId).topic);
+      option.value = session.id;
+      select.append(option);
+    }
+    field.append(select);
+    form.append(field);
+    return select;
+  }
+  const first = topicSelect("Chủ đề A");
+  const second = topicSelect("Chủ đề B");
+  second.selectedIndex = 1;
+  const submit = make("button", "Bắt đầu ôn xen kẽ", "button primary");
+  submit.type = "submit";
+  const error = make("p", "", "alert");
+  error.setAttribute("role", "alert");
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (first.value === second.value) {
+      error.textContent = "Chọn hai chủ đề khác nhau.";
+      return;
+    }
+    const prior = getSession(first.value);
+    startSession(getSource(prior.sourceId), prior, getSession(second.value));
+  });
+  form.append(submit, error);
+  item.append(form);
+  return item;
+}
+function moveTo(session, stage) {
+  const now = Date.now();
+  const running = session.timer && session.timer.startedAt !== null;
+  pauseTimer(session, now);
+  const from = session.stage;
+  const answers = stage === 2 ? {answer:session.attempt, blocked:Boolean(session.blocked)}
+    : stage === steps.length ? {answer:session.retest, result:session.result, gap:session.gap, hint:session.hint}
+      : {};
+  state.events ??= [];
+  state.events.push({id:createId(), sessionId:session.id, sourceId:session.sourceId, from, to:stage, at:now, ...answers});
+  session.stage = stage;
+  if (stage < steps.length && running) session.timer.startedAt = now;
+  if (stage === steps.length) {
+    scheduleReview(session, now);
+    const next = getSession(session.nextReviewId);
+    if (next) {
+      const open = state.sessions.find(item => item.sourceId === next.sourceId && item.stage < steps.length);
+      const following = open || createSession(getSource(next.sourceId), next);
+      if (!open) following.comparisonSourceId = session.sourceId;
+      session.followingId = following.id;
+    }
+  }
+  persist();
+  navigate("session");
+}
+function answerForm(label, initial, onDraft, actionLabel, onSubmit) {
+  const form = make("form", "", "stack");
+  const field = make("label", label);
+  const input = document.createElement("textarea");
+  input.required = true;
+  input.maxLength = 5000;
+  input.value = initial;
+  input.addEventListener("input", () => onDraft(input.value));
+  field.append(input);
+  const send = make("button", actionLabel, "button primary");
+  send.type = "submit";
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (input.value.trim()) onSubmit(input.value.trim());
+  });
+  form.append(field, send);
+  return form;
+}
+function evidence(source, visible) {
+  const panel = card("Đoạn gốc", [source.book,source.edition,source.chapter,source.page].join(" · "));
+  if (visible) panel.append(make("blockquote", source.passage));
+  else panel.append(make("p", "Đoạn sách sẽ hiện ở bước đối chiếu.", "muted"));
+  if (visible && source.locator) {
+    const {page, label, blocks, sha256, driveVerified} = source.locator;
+    const locator = "Trang PDF " + page + (label ? " · Nhãn PDF " + label : "")
+      + " · Khối " + blocks.join(", ") + (driveVerified ? " · Nguồn lấy trực tiếp từ Drive" : "");
+    panel.append(make("p", locator, "muted"), pageImageLink(source.locator));
+    const details = document.createElement("details");
+    details.append(make("summary", "Dấu vân tay của file"), make("p", sha256));
+    panel.append(details);
+  }
+  if (visible && source.url) {
+    const link = sourceLink("Mở file gốc trên Drive", source.url);
+    link.className = "button";
+    panel.append(link);
+  }
+  return panel;
+}
+function tutorCard(source, session) {
+  const panel = card("Gợi ý bằng AI cục bộ", "Dùng model đã tải trong Ollama. Hãy kiểm tra gợi ý với trích dẫn hiện bên dưới.");
+  const modelLabel = make("label", "Tên model Ollama");
+  const model = document.createElement("input");
+  model.placeholder = "Tên hiển thị trong ollama list";
+  model.value = state.tutorModel || "";
+  modelLabel.append(model);
+  const questionLabel = make("label", "Câu hỏi của bạn");
+  const question = document.createElement("textarea");
+  question.value = session.attempt || "Tôi đang kẹt ở điều kiện ban đầu. Hãy gợi ý một bước.";
+  questionLabel.append(question);
+  const feedback = make("div", "", "stack");
+  feedback.setAttribute("role", "status");
+  const ask = button("Xin một gợi ý", async () => {
+    if (!model.value.trim() || !question.value.trim()) {
+      feedback.textContent = "Nhập tên model và câu hỏi.";
+      return;
+    }
+    state.tutorModel = model.value.trim();
+    session.hint = Math.max(session.hint, 1);
+    persist();
+    ask.disabled = true;
+    feedback.textContent = "Đang hỏi model trên máy…";
+    try {
+      const result = await desktopRequest("/api/tutor", JSON.stringify({
+        model:state.tutorModel, question:question.value, passage:source.passage
+      }), "application/json");
+      feedback.replaceChildren(make("p", result.answer));
+      if (result.quote) feedback.append(make("blockquote", result.quote));
+    } catch (failure) {
+      feedback.textContent = failure.message || "Không kết nối được với model.";
+    } finally {
+      ask.disabled = false;
+    }
+  });
+  panel.append(modelLabel, questionLabel, ask, feedback);
+  return panel;
+}
+
+function renderSession() {
+  const session = getSession(state.active);
+  if (!session) { navigate("home"); return; }
+  const source = getSource(session.sourceId);
+  const comparison = getSource(session.comparisonSourceId);
+  pageTitle(source.topic, source.chapter);
+  if (session.stage < steps.length) app.append(renderTimer(session));
+  const stages = make("div", "", "stages");
+  stages.setAttribute("aria-label", "Tiến độ buổi học");
+  for (const [index, label] of steps.entries()) {
+    const stage = make("span", label, "stage");
+    if (index === session.stage) stage.setAttribute("aria-current", "step");
+    stages.append(stage);
+  }
+  app.append(stages);
+  const layout = make("div", "", "layout");
+  const work = make("div", "", "stack");
+  if (session.stage === 0) {
+    const item = card("Nhìn tổng quan", "Xác định nhiệm vụ của chủ đề trong chương trước khi đi sâu vào từng điều kiện và cơ chế.");
+    const list = make("ol");
+    for (const line of ["Xác định câu hỏi chính của mục " + source.chapter + ".",
+      "Nhớ lại những khái niệm hoặc điều kiện mà câu hỏi dựa vào.",
+      "Dựng lời giải của bạn và đối chiếu với đoạn sách.",
+      "Thử giải thích lại khi thay đổi một điều kiện."]) list.append(make("li", line));
+    const actions = make("div", "", "actions");
+    actions.append(button("Bắt đầu tự nhớ lại", () => moveTo(session, 1), true));
+    item.append(list, actions);
+    work.append(item);
+  } else if (session.stage === 1) {
+    const item = card("Tự nhớ lại", session.priorGap
+      ? "Điểm cần ôn từ lượt trước · " + session.priorGap
+      : session.priorId
+        ? "Nhớ lại bằng lời của bạn: chủ đề giải thích hiện tượng gì, dựa trên điều kiện nào và dẫn tới hệ quả gì?"
+        : "Dựa vào điều bạn đã biết, thử dự đoán một cơ chế và ghi điều kiện bạn đang giả định.");
+    item.append(answerForm("Câu trả lời đầu tiên", session.draft,
+      value => { session.draft = value; persist(); }, "Lưu câu trả lời và xem đoạn gốc",
+      value => { session.attempt = value; moveTo(session, 2); }));
+    const actions = make("div", "", "actions");
+    actions.append(button("Đã thử nhưng còn kẹt", () => {
+      session.attempt = session.draft.trim();
+      session.blocked = true;
+      moveTo(session, 2);
+    }));
+    item.append(actions);
+    work.append(item);
+  } else if (session.stage === 2) {
+    const guidance = session.route === "prerequisite"
+      ? "Chọn điều kiện hoặc thuật ngữ bạn chưa hiểu và tìm câu giải thích trong đoạn gốc. Ghi lại phần còn thiếu để ôn ở lượt sau."
+      : "Đối chiếu câu trả lời với đoạn gốc và dựng lại lời giải từ điều kiện ban đầu đến kết quả.";
+    const item = card(session.route === "prerequisite" ? "Ôn kiến thức tiên quyết" : "Tự giải thích", guidance);
+    if (session.attempt) item.append(make("p", "Bạn đã trả lời · " + session.attempt));
+    const list = make("ol");
+    for (const hint of hints.slice(0,session.hint)) list.append(make("li", hint));
+    const actions = make("div", "", "actions");
+    if (session.hint < hints.length) actions.append(button("Gợi ý mức " + (session.hint + 1), () => {
+      session.hint += 1;
+      persist();
+      render();
+      workFocus();
+    }));
+    actions.append(button("Làm câu kiểm tra lại", () => moveTo(session, 3), true));
+    item.append(list, actions);
+    if (!session.route) {
+      const needsFoundation = session.blocked || session.priorGap;
+      const suggestion = card("Chọn bước tiếp theo", session.blocked
+        ? "Đề xuất chọn một thuật ngữ hoặc điều kiện khiến bạn kẹt, đối chiếu đoạn gốc rồi thử giải thích lại."
+        : session.priorGap
+        ? "Đề xuất ôn lại chỗ vướng đã ghi · " + session.priorGap
+        : "Đề xuất đối chiếu câu trả lời với đoạn gốc trước khi kiểm tra lại.");
+      const choices = make("div", "", "actions");
+      for (const [label, route] of [["Học tiếp", "continue"], ["Ôn kiến thức tiên quyết", "prerequisite"]]) {
+        choices.append(button(label, () => {
+          session.route = route;
+          persist();
+          render();
+          workFocus();
+        }, route === (needsFoundation ? "prerequisite" : "continue")));
+      }
+      choices.append(button("Thử kiểm tra lại", () => moveTo(session, 3)));
+      suggestion.append(choices);
+      work.append(suggestion);
+    } else work.append(item);
+  } else if (session.stage === 3) {
+    const item = card("Kiểm tra lại", "Tự giải thích cơ chế bằng lời của bạn. Sau đó chọn một điều kiện, thay đổi nó và dự đoán hệ quả.");
+    if (comparison) item.append(make("p", "So với “" + comparison.topic
+      + "”, điều kiện nào giúp bạn phân biệt khi nào áp dụng mỗi cách giải thích?"));
+    if (!session.retest && !session.retestBlocked) {
+      item.append(answerForm("Câu trả lời kiểm tra lại", session.retestDraft,
+        value => { session.retestDraft = value; persist(); }, "Lưu và tự đối chiếu",
+        value => { session.retest = value; persist(); render(); workFocus(); }));
+      const actions = make("div", "", "actions");
+      actions.append(button("Vẫn chưa giải thích được", () => {
+        session.retest = session.retestDraft.trim();
+        session.retestBlocked = true;
+        persist();
+        render();
+        workFocus();
+      }));
+      item.append(actions);
+    } else {
+      if (session.retest) item.append(make("p", "Bạn đã trả lời · " + session.retest));
+      const gap = answerForm("Điểm còn vướng", session.gap,
+        value => { session.gap = value; persist(); }, "Ghi lỗ hổng và kết thúc",
+        value => { session.gap = value; session.result = "gap"; moveTo(session, steps.length); });
+      item.append(gap);
+      if (!session.retestBlocked) {
+        const actions = make("div", "", "actions");
+        actions.append(button("Tự đánh giá đã giải thích được", () => {
+          session.gap = "";
+          session.result = "self-reported";
+          moveTo(session, steps.length);
+        }));
+        item.append(actions);
+      }
+    }
+    work.append(item);
+  } else {
+    const item = card("Đã lưu buổi học", session.result === "gap"
+      ? "Lỗ hổng đã ghi · " + session.gap : "Kết quả đã lưu dưới dạng tự đánh giá.");
+    if (session.dueAt) item.append(make("p", "Lượt ôn tiếp theo · " + reviewDate(session.dueAt), "status"));
+    const following = getSession(session.followingId);
+    if (following) item.append(button("Ôn tiếp chủ đề B", () => openSession(following), true));
+    item.append(button(session.result === "gap" ? "Xem mục ôn" : "Về buổi học",
+      () => navigate(session.result === "gap" ? "review" : "home"), true));
+    work.append(item);
+  }
+  const readings = make("div", "", "stack");
+  const retestDone = Boolean(session.retest || session.retestBlocked);
+  readings.append(evidence(source, session.stage === 2 || retestDone));
+  if (comparison && retestDone) readings.append(evidence(comparison, true));
+  if (session.stage === 2 && session.route && source.locator) readings.append(tutorCard(source, session));
+  layout.append(work, readings);
+  app.append(layout);
+}
+function workFocus() {
+  const heading = app.querySelector(".layout h2");
+  heading.tabIndex = -1;
+  heading.focus({preventScroll:true});
+}
+function render() {
+  clearInterval(timerTick);
+  app.replaceChildren();
+  for (const tab of document.querySelectorAll("nav button")) {
+    const selected = tab.dataset.view === view ||
+      (view === "session" && tab.dataset.view === "home") || (view === "search" && tab.dataset.view === "library");
+    if (selected) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  document.getElementById("storage-warning").hidden = storageAvailable;
+  if (view === "home") renderHome();
+  else if (view === "library" || view === "search") renderLibrary(view === "search");
+  else if (view === "review") renderReview();
+  else if (view === "backup") renderBackup();
+  else renderSession();
+}
+for (const tab of document.querySelectorAll("nav button")) {
+  tab.addEventListener("click", () => navigate(tab.dataset.view));
+}
+window.addEventListener("pagehide", () => pauseTimer(getSession(state.active)));
+window.addEventListener("pageshow", event => { if (event.persisted) render(); });
+render();
+</script>
+</body>
+</html>

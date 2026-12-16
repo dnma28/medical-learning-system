@@ -45,9 +45,13 @@ mls-compile-source-map-evidence = "medical_learning_system.cli.compile_source_ma
 mls-source-map-batch = "medical_learning_system.cli.source_map_batch:main"
 mls-compile-book = "medical_learning_system.cli.compile_book:main"
 mls-pdf-preflight = "medical_learning_system.pdf_preflight:main"
+mls-hoc90-desktop = "medical_learning_system.desktop.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"medical_learning_system.desktop" = ["index.html"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
