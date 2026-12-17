@@ -18,12 +18,13 @@ from urllib.request import Request, urlopen
 
 from medical_learning_system import drive_source
 from medical_learning_system.cli.hoc90_direct import read_pdf_window
+from medical_learning_system.desktop.pdf_search import SEARCH_PAGES, rank_pdf_pages
 from medical_learning_system.hoc90.source_context import SourceContextUnavailable
 
 MAX_PDF = 200 * 1024 * 1024
 INDEX = Path(__file__).with_name("index.html")
 PDF_HASH = r"[a-f0-9]{64}"
-DESKTOP_RELEASE = "windows-app-2"
+DESKTOP_RELEASE = "windows-app-3"
 
 
 def data_directory():
@@ -216,16 +217,22 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(self.content_length(90000)))
                 self.json_body(200, tutor_reply(data))
                 return
-            if url.path != "/api/pdf":
+            if url.path not in ("/api/pdf", "/api/pdf-search"):
                 self.json_body(404, {"error": "Không tìm thấy."})
                 return
             query = parse_qs(url.query)
             first = int(query.get("first", ["0"])[0])
-            last = int(query.get("last", [str(first)])[0])
-            if not 1 <= first <= last < first + 12:
-                raise ValueError("Chọn từ 1 đến 12 trang PDF, bắt đầu từ trang 1.")
+            search = url.path == "/api/pdf-search"
+            keywords = query.get("q", [""])[0].strip()
+            default_last = first + SEARCH_PAGES - 1 if search else first
+            last = int(query.get("last", [str(default_last)])[0])
+            limit = SEARCH_PAGES if search else 12
+            if not 1 <= first <= last < first + limit:
+                raise ValueError(f"Chọn từ 1 đến {limit} trang PDF, bắt đầu từ trang 1.")
+            if search and not 1 <= len(keywords) <= 300:
+                raise ValueError("Nhập từ khóa tìm trong PDF, tối đa 300 ký tự.")
             drive_id = query.get("drive", [None])[0]
-            result = self.read_source(first, last, drive_id)
+            result = self.read_source(first, last, drive_id, keywords=keywords if search else None)
             self.json_body(200, {**result, "drive_id": drive_id})
         except SourceContextUnavailable as exc:
             self.json_body(422, {"error": str(exc), "code": exc.code.value})
@@ -235,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ImportError, OSError, RuntimeError):
             self.json_body(422, {"error": "Không đọc được PDF hoặc chưa cài thành phần cần thiết."})
 
-    def read_source(self, first, last, drive_id):
+    def read_source(self, first, last, drive_id, *, keywords=None):
         with ExitStack() as stack:
             if drive_id:
                 if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", drive_id):
@@ -255,7 +262,16 @@ class Handler(BaseHTTPRequestHandler):
                 folder = Path(stack.enter_context(TemporaryDirectory()))
                 pdf = self.receive_pdf(folder / "upload.pdf")
             cache = self.server.data / "sources"
-            return extract_pdf(pdf, cache, first, last, portable=self.server.portable_pdf)
+            portable = self.server.portable_pdf
+            if keywords is None:
+                return extract_pdf(pdf, cache, first, last, portable=portable)
+            pages, end, total = rank_pdf_pages(pdf, first, last, keywords, portable=portable)
+            results = [extract_pdf(pdf, cache, page, page, portable=portable) for page in pages]
+            return {
+                "sha256": results[0]["sha256"] if results else None,
+                "evidence": [block for result in results for block in result["evidence"]],
+                "first": first, "last": end, "total": total,
+            }
 
 
 def main():

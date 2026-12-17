@@ -55,6 +55,10 @@ textarea { min-height:105px; resize:vertical; }
 .confirm { display:flex; align-items:center; gap:8px; font-weight:500; }
 .confirm input { width:auto; }
 .page-image { width:100%; height:auto; border:1px solid var(--line); margin-top:12px; }
+.lever { position:relative; min-height:82px; margin:15px 8px 0; padding-top:32px; }
+.lever-bar { height:9px; width:100%; background:var(--accent); border-radius:3px; }
+.lever-pivot { display:block; position:absolute; left:0; top:42px; }
+.lever-force { position:absolute; left:var(--position); top:0; color:var(--accent); font-size:25px; font-weight:750; }
 .question { font-size:20px; font-weight:680; margin-top:12px; }
 .stages { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 14px; }
 .stage { border-radius:6px; background:#eff2ef; color:var(--muted); font-size:12px; padding:4px 7px; }
@@ -155,6 +159,7 @@ try {
 } catch { storageAvailable = false; }
 let view = "home";
 let guidedTopic = null;
+let topicOpenedAt = null;
 let timerTick;
 
 function validDriveLink(value) {
@@ -240,6 +245,8 @@ function createSession(source, prior, mode = prior?.mode) {
   const session = {
     id:createId(), sourceId:source.id, mode, stage:quickReview ? 3 : prior ? 1 : 0,
     goal:quickReview ? prior.goal : undefined, guideId:prior?.guideId,
+    priorFocus:prior?.gapFocus, priorReviewFocus:prior?.reviewFocus,
+    reviewVariant:prior ? (prior.reviewVariant ?? 0) + 1 : undefined,
     draft:"", retestDraft:"", attempt:"", retest:"",
     hint:0, gap:"", priorGap:prior?.gap || "", priorId:prior?.id, route:"", result:""
   };
@@ -352,7 +359,8 @@ function scheduleReview(session, now) {
       session.reviewLevel = 1;
       session.dueAt = Math.max(now + day, session.reviewAnchorAt + 7 * day);
     } else {
-      session.reviewLevel = 2;
+      session.reviewLevel = session.guideId ? (prior.reviewLevel ?? 1) + 1 : 2;
+      if (session.guideId) session.dueAt = now + Math.min(7 * 2 ** (session.reviewLevel - 1), 90) * day;
     }
     return;
   }
@@ -388,15 +396,14 @@ function renderHome() {
   const actions = make("div", "", "actions");
   if (next.kind === "resume") {
     hero.append(make("p", "Buổi đang dở · " + sessionSteps(session)[timerIndex(session)]));
-    actions.append(button("Mở checkpoint", () => openSession(session), true));
+    actions.append(button("Bắt đầu buổi học", () => openSession(session), true));
   } else if (next.kind === "review" || next.kind === "practice") {
     const status = next.kind === "review" ? "Đã đến hạn ôn." : "Buổi trước còn điểm bạn muốn kiểm tra lại.";
     hero.append(make("p", status + (session.gap ? " Điểm cần ôn · " + session.gap : "")));
-    actions.append(button("Làm lượt ôn", () => startSession(source, session), true));
+    actions.append(button("Bắt đầu buổi học", () => startSession(source, session), true));
   } else if (next.kind === "learn") {
     hero.append(make("p", topic.goal + (topic.practice ? " Có bài tập sẵn để bắt đầu ngay." : "")));
-    const label = topic.practice ? "Bắt đầu bài nhập môn" : "Chọn nguồn cho bài học";
-    actions.append(button(label, () => openRoadmapTopic(topic), true));
+    actions.append(button("Bắt đầu buổi học", () => openRoadmapTopic(topic), true));
   } else {
     hero.append(make("p", "Bạn đã tự kiểm tra các bài trong lộ trình nhập môn. Mở thư viện để chọn chủ đề muốn học sâu hơn."));
     actions.append(button("Chọn chủ đề", () => navigate("library"), true));
@@ -443,7 +450,7 @@ function sourcePractice(source) {
 }
 
 function startGuidedSession(source, topic) {
-  const unfinished = state.sessions.findLast(session => session.sourceId === source.id && session.stage < 4);
+  const unfinished = state.sessions.findLast(session => session.guideId === topic.id && session.stage < 4);
   if (unfinished) {
     openSession(unfinished);
     return;
@@ -452,10 +459,12 @@ function startGuidedSession(source, topic) {
   const session = createSession(source, null, "quick");
   session.guideId = topic.id;
   session.goal = topic.prompt;
+  session.topicOpenedAt = topicOpenedAt ?? Date.now();
   openSession(session);
 }
 
 function openRoadmapTopic(topic) {
+  topicOpenedAt = Date.now();
   if (!topic.practice) {
     guidedTopic = topic;
     navigate("guided-source");
@@ -646,6 +655,17 @@ function renderSourceForm(topic) {
   const options = node.querySelector("#pdf-options");
   const read = node.querySelector("#read-pdf");
   const save = form.querySelector("[type=submit]");
+  const searchButton = topic?.keywords ? button("Tìm trong PDF", () => readSource(true), true) : null;
+  let keywords;
+  if (searchButton) {
+    const field = make("label", "Cụm từ tìm trong PDF", "full");
+    keywords = document.createElement("input");
+    keywords.value = topic.keywords;
+    keywords.maxLength = 300;
+    field.append(keywords, make("small", "Dùng dấu | giữa các cụm. Nếu để trống trang cuối, app tìm tối đa 120 trang từ trang đầu."));
+    read.parentElement.before(field);
+    read.before(searchButton);
+  }
   if (topic) {
     form.elements.topic.value = topic.title;
     form.elements.domain.value = topic.domain;
@@ -669,28 +689,48 @@ function renderSourceForm(topic) {
   for (const field of [pdf, first, last, url]) field.addEventListener("change", clearExtraction);
 
   read.addEventListener("click", async () => {
+    return readSource(false);
+  });
+
+  async function readSource(search) {
     clearExtraction();
     error.textContent = "";
     const startPage = Number(first.value);
-    const lastPage = last.value ? Number(last.value) : startPage;
+    const lastPage = last.value ? Number(last.value) : search ? startPage + 119 : startPage;
     const match = url.value.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)(?:[/?#]|$)/);
     if (!pdf.files[0] && !match) {
       error.textContent = "Chọn PDF trên máy hoặc nhập link file PDF Drive.";
       return;
     }
+    const limit = search ? 120 : 12;
     if (!Number.isInteger(startPage) || !Number.isInteger(lastPage)
-        || startPage < 1 || lastPage < startPage || lastPage - startPage >= 12) {
-      error.textContent = "Chọn từ 1 đến 12 trang PDF theo đúng thứ tự.";
+        || startPage < 1 || lastPage < startPage || lastPage - startPage >= limit) {
+      error.textContent = "Chọn từ 1 đến " + limit + " trang PDF theo đúng thứ tự.";
       return;
     }
-    const fields = [pdf, first, last, url, read, save];
+    if (search && !keywords.value.trim()) {
+      error.textContent = "Nhập cụm từ để tìm trong PDF.";
+      return;
+    }
+    const fields = [pdf, first, last, url, read, save, searchButton, keywords].filter(Boolean);
     for (const field of fields) field.disabled = true;
     error.textContent = "Đang đọc PDF…";
     try {
       const query = new URLSearchParams({first:startPage, last:lastPage});
       if (!pdf.files[0]) query.set("drive", match[1]);
-      extracted = await desktopRequest("/api/pdf?" + query, pdf.files[0] ?? "", "application/pdf");
-      if (!Array.isArray(extracted.evidence) || !extracted.evidence.length) throw new Error("Trang này chưa có đoạn văn đọc được.");
+      if (search) query.set("q", keywords.value.trim());
+      extracted = await desktopRequest((search ? "/api/pdf-search?" : "/api/pdf?") + query,
+        pdf.files[0] ?? "", "application/pdf");
+      if (!extracted.evidence?.length) {
+        error.textContent = search
+          ? "Chưa thấy cụm từ ở trang " + extracted.first + "–" + extracted.last
+            + " trên " + extracted.total + " trang. Hãy đổi từ khóa hoặc phạm vi tìm."
+          : "Trang này chưa có đoạn văn đọc được.";
+        readFailed = true;
+        return;
+      }
+      if (search) options.append(make("p", "Các trang khớp từ khóa trong phạm vi "
+        + extracted.first + "–" + extracted.last + ". Hãy đối chiếu với trang gốc trước khi sử dụng.", "muted"));
       const label = make("label", "Chọn trang PDF");
       const select = document.createElement("select");
       for (const page of new Set(extracted.evidence.map(block => block.pdf_page))) {
@@ -701,23 +741,43 @@ function renderSourceForm(topic) {
       const preview = make("div", "", "stack");
       label.append(select);
       options.append(label, preview);
-      function choosePage() {
-        const page = Number(select.value);
-        const pageBlocks = extracted.evidence.filter(block => block.pdf_page === page && block.text);
-        const blocks = [];
+      function applyBlocks(blocks) {
+        const selected = [];
         let text = "";
-        for (const block of pageBlocks) {
+        for (const block of blocks) {
           const combined = text ? text + "\n\n" + block.text : block.text;
           if (combined.length > 12000) break;
           text = combined;
-          blocks.push(block.block_index);
+          selected.push(block.block_index);
         }
         passage.value = text;
         passage.readOnly = true;
-        locator = {sha256:extracted.sha256, page, label:pageBlocks[0]?.page_label,
-          blocks, driveVerified:Boolean(extracted.drive_id)};
-        preview.replaceChildren(pagePreviewLink(locator));
+        locator = {sha256:extracted.sha256, page:Number(select.value), label:blocks[0]?.page_label,
+          blocks:selected, driveVerified:Boolean(extracted.drive_id)};
         form.elements.checked.checked = false;
+      }
+      function choosePage() {
+        const page = Number(select.value);
+        const blocks = extracted.evidence.filter(block => block.pdf_page === page && block.text);
+        applyBlocks(blocks);
+        preview.replaceChildren(pagePreviewLink(locator));
+        if (search && blocks.length > 1) {
+          const blockLabel = make("label", "Đoạn trong trang đã chọn");
+          const blockSelect = document.createElement("select");
+          const entire = make("option", "Ghép các đoạn trên trang");
+          entire.value = "";
+          blockSelect.append(entire);
+          for (const block of blocks) {
+            const excerpt = block.text.replace(/\s+/g, " ").trim().slice(0, 120);
+            const option = make("option", excerpt);
+            option.value = block.block_index;
+            blockSelect.append(option);
+          }
+          blockLabel.append(blockSelect);
+          preview.append(blockLabel);
+          blockSelect.addEventListener("change", () => applyBlocks(blockSelect.value === "" ? blocks
+            : blocks.filter(block => block.block_index === Number(blockSelect.value))));
+        }
       }
       select.addEventListener("change", choosePage);
       choosePage();
@@ -728,7 +788,7 @@ function renderSourceForm(topic) {
     } finally {
       for (const field of fields) field.disabled = false;
     }
-  });
+  }
 
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -882,9 +942,16 @@ function moveTo(session, stage) {
   const running = session.timer && session.timer.startedAt !== null;
   pauseTimer(session, now);
   const from = session.stage;
+  const prior = getSession(session.priorId);
+  if (stage === steps.length && session.guideId && Number.isFinite(prior?.reviewAnchorAt)
+      && now >= prior.reviewAnchorAt + 7 * day) {
+    session.delayedCheck = session.result === "gap" ? "gap"
+      : session.hint || session.blocked ? "assisted" : "self-reported";
+  }
+  if (stage === 2 && session.attempt && session.topicOpenedAt) session.firstAnswerAt ??= now;
   const answers = stage === 2 ? {answer:session.attempt, blocked:Boolean(session.blocked)}
     : stage === 3 && session.mode === "quick" ? {sourceCheck:session.sourceCheck}
-    : stage === steps.length ? {answer:session.retest, result:session.result, gap:session.gap, hint:session.hint}
+    : stage === steps.length ? {answer:session.retest, result:session.result, gap:session.gap, hint:session.hint, gapFocus:session.gapFocus, reviewFocus:session.reviewFocus, delayedCheck:session.delayedCheck}
       : {};
   state.events ??= [];
   state.events.push({id:createId(), sessionId:session.id, sourceId:session.sourceId, from, to:stage, at:now, ...answers});
@@ -946,6 +1013,67 @@ function shortAnswers(fields, initial, actionLabel, onDraft, onSubmit) {
   });
   return form;
 }
+function torquePrerequisite(session) {
+  const panel = card("Kiểm tra kiến thức nền",
+    "Bạn đẩy một cánh cửa. Khoảng cách nào cần đo để tính mômen quanh bản lề?");
+  if (!session.prerequisite) {
+    for (const [value, label] of [
+      ["arm", "Đo từ trục đến đường tác dụng của lực theo phương vuông góc"],
+      ["point", "Đo từ trục đến điểm đặt lực"]
+    ]) {
+      panel.append(button(label, () => {
+        session.prerequisite = value;
+        persist();
+        render();
+      }));
+    }
+  } else {
+    panel.append(make("p", session.prerequisite === "arm" ? "Bạn đã xác định đúng cánh tay đòn."
+      : "Hãy vẽ đường dọc theo hướng đẩy. Đo khoảng cách ngắn nhất từ bản lề đến đường đó."));
+  }
+  return panel;
+}
+
+function torqueModel(session) {
+  const panel = card("Mô hình cánh tay đòn", "Thanh cứng quay quanh một trục cố định. Lực 20 N luôn vuông góc với thanh.");
+  if (!session.leverPrediction) {
+    panel.append(answerForm("Bạn dự đoán gì khi tăng cánh tay đòn từ 20 lên 40 cm?",
+      session.leverDraft || "", value => { session.leverDraft = value; persist(); }, "Thử trên mô hình", value => {
+        session.leverPrediction = value;
+        persist();
+        render();
+        document.getElementById("lever-arm")?.focus({preventScroll:true});
+      }));
+    return panel;
+  }
+  panel.append(make("p", "Dự đoán của bạn · " + session.leverPrediction));
+  const graphic = make("div", "", "lever");
+  graphic.setAttribute("aria-hidden", "true");
+  graphic.append(make("div", "", "lever-bar"), make("small", "Trục ●", "lever-pivot"), make("span", "↓", "lever-force"));
+  const label = make("label", "Cánh tay đòn (cm)");
+  const slider = document.createElement("input");
+  slider.id = "lever-arm";
+  slider.type = "range";
+  slider.min = 10;
+  slider.max = 60;
+  slider.step = 5;
+  slider.value = session.leverArm ?? 20;
+  label.append(slider);
+  const result = make("output");
+  result.setAttribute("aria-live", "polite");
+  function update() {
+    const arm = Number(slider.value);
+    graphic.style.setProperty("--position", (arm / 60 * 92) + "%");
+    result.textContent = "20 N × " + (arm / 100).toLocaleString("vi-VN") + " m = " + arm / 5 + " N·m";
+  }
+  slider.addEventListener("input", update);
+  slider.addEventListener("change", () => { session.leverArm = Number(slider.value); persist(); });
+  update();
+  panel.append(graphic, label, result,
+    make("p", "Liên hệ với đứng lên từ ghế. Nếu vị trí bàn chân đổi, bạn cần quan sát thêm những biến nào trước khi dự đoán mômen ở một khớp?", "muted"));
+  return panel;
+}
+
 function renderAnalogy(session) {
   const panel = card("Liên tưởng", "Chọn một ví dụ quen thuộc từ Toán, Vật lý, Hóa học hoặc đời sống. Thử chỉ ra quan hệ chung và ranh giới của nó.");
   const fields = [["example", "Ví dụ mình đã hiểu"], ["relation", "Quan hệ nào giống nhau?"],
@@ -1089,6 +1217,7 @@ function renderSession() {
   const practice = sourcePractice(source);
   const analogy = inAnalogyStage(session);
   const quickReview = quick && session.priorId;
+  const guidedRetest = quickReview && guided && !practice ? guidedReviewPrompt(session, guided) : null;
   pageTitle(source.topic, source.chapter + (quick ? (quickReview ? " · Ôn 5 phút" : " · Học 45 phút") : ""));
   if (session.stage < steps.length) app.append(renderTimer(session));
   const stages = make("div", "", "stages");
@@ -1105,6 +1234,7 @@ function renderSession() {
   const work = make("div", "", "stack");
   if (session.stage === 0) {
     if (quick) {
+      if (guided?.id === "torque") work.append(torquePrerequisite(session));
       const panel = card("Định hướng", "Chọn đúng một câu hỏi bạn muốn giải thích được ở cuối buổi.");
       panel.append(answerForm("Câu hỏi của buổi học", session.goal || "",
         value => { session.goal = value; persist(); }, "Bắt đầu tự nhớ lại",
@@ -1142,6 +1272,7 @@ function renderSession() {
     item.append(actions);
     work.append(item);
   } else if (analogy) {
+    if (guided?.id === "torque") work.append(torqueModel(session));
     work.append(renderAnalogy(session));
   } else if (session.stage === 2) {
     const guidance = session.route === "prerequisite"
@@ -1201,7 +1332,8 @@ function renderSession() {
       ? "Dùng một tình huống khác buổi trước. Tự trả lời trước khi xem lại nguồn."
       : "Tự giải thích cơ chế bằng lời của bạn. Sau đó chọn một điều kiện, thay đổi nó và dự đoán hệ quả.");
     const goal = quick && (session.goal || getSession(session.priorId)?.goal);
-    if (practice) item.append(make("p", practice.transfer));
+    if (guidedRetest) item.append(make("p", guidedRetest.prompt));
+    else if (practice) item.append(make("p", practice.transfer));
     else if (goal) item.append(make("p", goal));
     if (quickReview && session.priorGap) item.append(make("p", "Điểm cần ôn · " + session.priorGap));
     if (comparison) item.append(make("p", "So với “" + comparison.topic
@@ -1210,6 +1342,7 @@ function renderSession() {
       const fields = practice ? practiceTransferFields : transferFields;
       if (quick) item.append(shortAnswers(fields, session.transferDraft, "Lưu và tự đối chiếu",
         (key, value) => { (session.transferDraft ??= {})[key] = value; persist(); }, answers => {
+          session.reviewFocus = guidedRetest?.focus;
           session.retest = fields.map(([key, label]) => label + " · " + answers[key]).join("\n");
           persist();
           render();
@@ -1222,6 +1355,7 @@ function renderSession() {
       actions.append(button("Vẫn chưa giải thích được", () => {
         session.retest = quick ? Object.values(session.transferDraft ?? {}).join("\n").trim() : session.retestDraft.trim();
         session.retestBlocked = true;
+        session.reviewFocus = guidedRetest?.focus;
         persist();
         render();
         workFocus();
@@ -1229,14 +1363,37 @@ function renderSession() {
       item.append(actions);
     } else {
       if (session.retest) item.append(make("p", "Bạn đã trả lời · " + session.retest, "stacked-answer"));
-      if (practice) item.append(make("p", "Lời giải để đối chiếu · " + practice.solution));
+      const solution = guidedRetest?.solution ?? practice?.solution;
+      if (solution) item.append(make("p", "Lời giải để đối chiếu · " + solution));
       const gap = answerForm("Điểm còn vướng", session.gap,
         value => { session.gap = value; persist(); }, "Ghi lỗ hổng và kết thúc",
         value => { session.gap = value; session.result = "gap"; moveTo(session, steps.length); });
+      if (guided) {
+        const field = make("label", "Điểm muốn kiểm tra ở lượt sau");
+        const select = document.createElement("select");
+        const labels = guided.id === "torque"
+          ? [["axis", "Xác định trục quay"], ["arm", "Tìm cánh tay đòn"], ["force", "So sánh lực và mômen"],
+            ["condition", "Điều kiện áp dụng"]]
+          : [["axis", "Xác định đối tượng hoặc mốc"], ["arm", "Giải thích quan hệ"],
+            ["force", "Dự đoán khi đổi biến"], ["condition", "Điều kiện áp dụng"]];
+        const empty = make("option", "Chọn nếu đã nhận ra dạng lỗi");
+        empty.value = "";
+        select.append(empty);
+        for (const [key, title] of labels) {
+          const option = make("option", title);
+          option.value = key;
+          select.append(option);
+        }
+        select.value = session.gapFocus || "";
+        select.addEventListener("change", () => { session.gapFocus = select.value; persist(); });
+        field.append(select);
+        gap.prepend(field);
+      }
       item.append(gap);
       if (!session.retestBlocked) {
         function finish() {
           session.gap = "";
+          session.gapFocus = undefined;
           session.result = "self-reported";
           moveTo(session, steps.length);
         }
@@ -1249,6 +1406,14 @@ function renderSession() {
     const item = card("Đã lưu buổi học", session.result === "gap"
       ? "Lỗ hổng đã ghi · " + session.gap : "Kết quả đã lưu dưới dạng tự đánh giá.");
     if (session.dueAt) item.append(make("p", "Lượt ôn tiếp theo · " + reviewDate(session.dueAt), "status"));
+    if (session.delayedCheck) {
+      const labels = {gap:"còn điểm cần ôn", assisted:"đã làm với trợ giúp", "self-reported":"tự đánh giá làm được"};
+      item.append(make("p", "Kiểm tra từ ngày 7 · " + labels[session.delayedCheck], "status"));
+    }
+    if (Number.isFinite(session.firstAnswerAt) && session.firstAnswerAt >= session.topicOpenedAt) {
+      item.append(make("p", "Từ lúc chọn bài đến câu trả lời đầu · "
+        + clock(session.firstAnswerAt - session.topicOpenedAt), "muted"));
+    }
     if (quick && session.timer?.elapsed.some(Boolean)) {
       item.append(make("p", "Thời gian đã học · " + clock(session.timer.elapsed.reduce((sum, time) => sum + time, 0)), "muted"));
     }

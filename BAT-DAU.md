@@ -15,6 +15,13 @@ Bản ZIP dùng cho phát triển có `HOC90-Windows.cmd`. Cách chạy đó c�
 - Hai bài đầu có ví dụ tự tạo. Với các bài sau, chọn đoạn sách đã lưu hoặc thêm đoạn từ PDF bạn đang học. Mỗi bài có câu hỏi mở đầu và mục tham khảo để bạn tìm đúng nội dung.
 - Gợi ý ưu tiên buổi đang dở và lượt ôn đã đến hạn. Khi bạn còn vướng ở bài đang học, app cho làm lại lượt ôn. Mốc **Đã tự kiểm tra** ghi nhận kết quả bạn xác nhận ở cuối buổi.
 
+## Bắt đầu, tìm nguồn và sửa lỗ hổng
+
+- **Bắt đầu buổi học** mở bài đề xuất, checkpoint hoặc lượt ôn. Vào **Lộ trình → Lực, cánh tay đòn và mômen** để thử kiểm tra kiến thức nền và mô hình lực 2D.
+- Để tìm nguồn, chọn PDF hoặc nhập link PDF Drive đã có quyền đọc. Bấm **Tìm trong PDF** để dò từ khóa trong tối đa 120 trang. Các trang được xếp theo cụm từ trùng khớp. Chọn trang, xem bản gốc, chọn đoạn muốn giữ và xác nhận trước khi mở bài. PDF ảnh có thể cần chuẩn bị lớp văn bản trước.
+- Khi ghi lỗ hổng, chọn điểm muốn kiểm tra ở lượt sau. Bài mômen dùng các tình huống khác nhau để kiểm tra trục quay, cánh tay đòn, độ lớn lực hoặc điều kiện áp dụng. Kết quả tự kiểm tra và lịch ôn được giữ theo chủ đề của lộ trình.
+- Gói Windows có thể học và tìm trong PDF cục bộ. Đọc Drive trực tiếp cần quyền đọc tài liệu thông qua cấu hình Drive của dự án.
+
 ## Học từ giáo trình
 
 - Vào **Thư viện**. Chọn file PDF từ máy hoặc nhập link dạng `https://drive.google.com/file/d/…/view` nếu máy đã cấu hình quyền đọc Drive từ backend dự án.

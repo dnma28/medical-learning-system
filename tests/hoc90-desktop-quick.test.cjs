@@ -124,3 +124,40 @@ test("a guided review preserves its topic and advances only on an explicit self-
     recommendNext(state, 1200).topic.id;
   `), "graphs");
 });
+
+test("guided gap review targets the recorded skill and rotates the next scenario", () => {
+  const run = setup();
+  assert.equal(run(`
+    const topic = roadmapTopics.find(item => item.id === "torque");
+    const source = {id:"physics"};
+    const first = createSession(source, null, "quick");
+    first.guideId = "torque";
+    first.gapFocus = "arm";
+    const review = createSession(source, first);
+    const prompt = guidedReviewPrompt(review, topic);
+    review.reviewFocus = prompt.focus;
+    prompt.focus;
+  `), "arm");
+  assert.equal(run(`
+    review.gapFocus = "arm";
+    const again = createSession(source, review);
+    guidedReviewPrompt(again, topic).focus === "arm";
+  `), false);
+});
+
+test("two guided topics using the same textbook excerpt keep independent review queues", () => {
+  const run = setup();
+  assert.equal(run(`
+    const source = {id:"physics"};
+    const first = createSession(source, null, "quick");
+    first.guideId = "torque";
+    first.stage = 4;
+    first.dueAt = 1000;
+    const second = createSession(source, null, "quick");
+    second.guideId = "motor";
+    second.stage = 4;
+    second.dueAt = 1200;
+    latestReviewSessions(state.sessions).length;
+  `), 2);
+  assert.equal(run(`recommendNext(state, 1100).session.guideId;`), "torque");
+});
