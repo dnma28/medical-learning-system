@@ -21,7 +21,7 @@ import (
 //go:embed runtime.zip
 var runtimeZIP []byte
 
-const appVersion = "windows-app-3"
+const appVersion = "windows-app-4"
 const appURL = "http://127.0.0.1:8765"
 const noConsole = 0x08000000
 
@@ -131,7 +131,7 @@ func verifyRuntime(url, folder string, log io.Writer) error {
 	}
 	defer reply.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(reply.Body, 256*1024))
-	if err != nil || reply.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Bắt đầu buổi học")) {
+	if err != nil || reply.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Tiếp tục ở app khác")) {
 		return errors.New("the packaged interface did not load")
 	}
 	script, err := localHTTP.Get(url + "/roadmap.js")

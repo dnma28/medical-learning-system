@@ -159,6 +159,7 @@ try {
 } catch { storageAvailable = false; }
 let view = "home";
 let guidedTopic = null;
+let handoffSessionId = null;
 let topicOpenedAt = null;
 let timerTick;
 
@@ -824,6 +825,147 @@ function pagePreviewLink(locator) {
   return link;
 }
 
+function downloadStudyFile(filename, content, mimeType = "text/plain;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([content], {type:mimeType}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function handoffReference(source) {
+  const details = [source.book, source.edition, source.chapter, source.page].filter(Boolean);
+  if (source.locator && source.page !== "Trang PDF " + source.locator.page) {
+    details.push("Trang PDF " + source.locator.page);
+  }
+  if (source.locator?.blocks.length) details.push("Khối " + source.locator.blocks.join(", "));
+  if (source.url) details.push(source.url);
+  return details.join(" · ");
+}
+
+function handoffPrompt(session, source) {
+  const context = {
+    chuDe:source.topic,
+    cauHoi:session.goal || "",
+    nguon:handoffReference(source),
+    diemCanKiemTra:session.gap || session.externalNote || "",
+    ghiChuNguoiHoc:"Đây là ghi chép của tôi. Hãy dùng sách gốc để xác minh."
+  };
+  return [
+    "Tiếp tục một buổi HỌC 90 bằng tiếng Việt, giữ thuật ngữ tiếng Anh khi hữu ích.",
+    sourcePractice(source)
+      ? "Đây là bài tập tự tạo. Nếu thiếu đề bài, hãy hỏi tôi cung cấp đề."
+      : "Dùng đúng sách, ấn bản và phần được nêu bên dưới. Nếu chưa truy xuất được đoạn gốc, hãy yêu cầu tôi chọn hoặc đính kèm nguồn trước.",
+    session.gap ? "Bắt đầu bằng một câu hỏi nhắm vào điểm còn vướng." : "Bắt đầu bằng một tình huống mới để kiểm tra áp dụng.",
+    "Chờ tôi tự trả lời. Khi tôi kẹt, đưa từng gợi ý một. Sau đó đối chiếu lập luận với đoạn nguồn và nêu vị trí để tôi kiểm tra.",
+    "Cuối lượt, cho tôi một dòng ghi điểm còn vướng hoặc bước cần kiểm tra lại để mang về HỌC 90.",
+    "",
+    "Dữ liệu của buổi học",
+    JSON.stringify(context, null, 2)
+  ].join("\n");
+}
+
+function handoffNotes(session, source) {
+  const result = session.result === "self-reported" ? "Đã tự đánh giá làm được."
+    : session.result === "gap" ? "Còn điểm cần ôn." : "Xem câu trả lời đã lưu.";
+  return [
+    "# HỌC 90 — " + source.topic,
+    "## Nguồn của buổi học\n" + handoffReference(source),
+    session.goal && "## Câu hỏi\n" + session.goal,
+    session.attempt && "## Tự nhớ lại\n" + session.attempt,
+    session.sourceCheck && "## Ghi chép khi đối chiếu\n" + session.sourceCheck,
+    session.retest && "## Câu trả lời kiểm tra\n" + session.retest,
+    session.gap && "## Điểm cần kiểm tra lại\n" + session.gap,
+    session.externalNote && "## Ghi nhận khi học ngoài app\n" + session.externalNote,
+    "## Kết quả tự đánh giá\n" + result + (session.dueAt ? "\nHẹn ôn " + reviewDate(session.dueAt) : "")
+  ].filter(Boolean).join("\n\n") + "\n";
+}
+
+function ankiNote(question, answer, source) {
+  function field(value) {
+    return value.trim().replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replace(/^#/, "&#35;")
+      .replace(/\r\n?|\n/g, "<br>").replaceAll("\t", " ");
+  }
+  return "#separator:Tab\n#html:true\n#tags:HOC90\n#columns:Front\tBack\n"
+    + field(question) + "\t" + field(answer + "\n\nNguồn · " + handoffReference(source)) + "\n";
+}
+
+function openHandoff(session) {
+  handoffSessionId = session.id;
+  navigate("handoff");
+}
+
+function externalFollowup(source, prior, note) {
+  const unfinished = state.sessions.findLast(session => session.stage < steps.length && reviewKey(session) === reviewKey(prior));
+  if (unfinished) return unfinished;
+  const session = createSession(source, prior);
+  session.externalNote = note;
+  return session;
+}
+
+function renderHandoff() {
+  const session = getSession(handoffSessionId);
+  if (!session || session.stage !== steps.length) {
+    pageTitle("Tiếp tục ở app khác", "Chọn một buổi đã lưu trong mục Ôn lỗ hổng.");
+    app.append(button("Mở mục ôn", () => navigate("review"), true));
+    return;
+  }
+  const source = getSource(session.sourceId);
+  pageTitle("Tiếp tục ở app khác", source.topic);
+  const stack = make("div", "", "stack section-title");
+
+  const tutor = card("Tiếp tục với ChatGPT, Gemini hoặc NotebookLM",
+    "Xem lại nội dung rồi sao chép. Trong app bạn chọn, mở đúng sách gốc và dán câu hỏi vào khung chat.");
+  const label = make("label", "Nội dung gửi gia sư");
+  const prompt = document.createElement("textarea");
+  prompt.value = handoffPrompt(session, source);
+  prompt.rows = 8;
+  label.append(prompt);
+  const actions = make("div", "", "actions");
+  const feedback = make("p", "", "muted");
+  feedback.setAttribute("role", "status");
+  actions.append(button("Sao chép câu hỏi", async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      feedback.textContent = "Đã sao chép câu hỏi.";
+    } catch {
+      prompt.focus();
+      prompt.select();
+      feedback.textContent = "Dùng Ctrl+C để sao chép phần đã chọn.";
+    }
+  }, true));
+  if (source.url) actions.append(sourceLink("Mở sách trên Drive", source.url));
+  else if (source.locator) actions.append(pagePreviewLink(source.locator));
+  tutor.append(label, actions, feedback);
+
+  const notes = card("Ghi chú cho Google Docs",
+    "Tải câu hỏi, ghi chép và vị trí nguồn. Trên máy tính, nhập tệp Markdown bằng Tệp → Mở → Tải lên trong Google Docs.");
+  notes.append(button("Tải ghi chú buổi học", () =>
+    downloadStudyFile("HOC90-ghi-chu.md", handoffNotes(session, source), "text/markdown;charset=utf-8")));
+
+  const anki = card("Ôn một ý bằng Anki",
+    "Viết một câu hỏi ngắn và đáp án bạn đã đối chiếu. Khi nhập tệp vào Anki, dùng kiểu thẻ Basic, cột Front và Back.");
+  anki.append(shortAnswers([["question", "Câu hỏi của thẻ"], ["answer", "Đáp án đã đối chiếu"]],
+    {question:session.goal || ""}, "Tải thẻ Anki", () => {}, values => {
+      downloadStudyFile("HOC90-Anki.txt", ankiNote(values.question, values.answer, source));
+    }));
+
+  const back = card("Đưa điểm còn vướng về HỌC 90",
+    "Ghi một điều bạn phát hiện khi học ở app khác. HỌC 90 sẽ mở lượt thử lại và ghi nhận kết quả khi bạn tự kiểm tra.");
+  const existing = state.sessions.findLast(item => item.stage < steps.length && reviewKey(item) === reviewKey(session));
+  if (existing) {
+    back.append(button("Tiếp tục lượt ôn đang dở", () => openSession(existing), true));
+  } else {
+    back.append(answerForm("Điểm muốn thử lại", "", () => {}, "Mở lượt thử lại", value => {
+      openSession(externalFollowup(source, session, value));
+    }));
+  }
+  stack.append(tutor, notes, anki, back);
+  app.append(stack);
+}
+
 function renderBackup() {
   pageTitle("Sao lưu");
   const panel = card("Tiến độ và thư viện", "Tệp sao lưu chứa câu trả lời và đoạn sách đã lưu. Hãy giữ riêng cho bạn.");
@@ -835,12 +977,8 @@ function renderBackup() {
   const feedback = make("p", "", "alert");
   feedback.setAttribute("role", "status");
   const download = button("Tải bản sao JSON", () => {
-    const file = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = "HOC90-sao-luu-" + new Date().toISOString().slice(0, 10) + ".json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    const date = new Date().toISOString().slice(0, 10);
+    downloadStudyFile("HOC90-sao-luu-" + date + ".json", JSON.stringify(state, null, 2), "application/json");
   }, true);
   const restore = button("Khôi phục", async () => {
     const file = input.files[0];
@@ -891,7 +1029,10 @@ function renderReview() {
     const date = early ? "Hẹn ôn " + reviewDate(session.dueAt)
       : session.mode === "quick" && session.reviewLevel === 2 ? "Đã qua hai mốc. Có thể ôn thêm."
       : "Có thể ôn hôm nay";
-    item.append(make("p", date, "muted"), button(label, () => startSession(source, session), !early));
+    const actions = make("div", "", "actions");
+    actions.append(button(label, () => startSession(source, session), !early),
+      button("Tiếp tục ở app khác", () => openHandoff(session)));
+    item.append(make("p", date, "muted"), actions);
     list.append(item);
   }
   if (latest.length >= 2) list.append(interleavingForm(latest));
@@ -1217,7 +1358,9 @@ function renderSession() {
   const practice = sourcePractice(source);
   const analogy = inAnalogyStage(session);
   const quickReview = quick && session.priorId;
-  const guidedRetest = quickReview && guided && !practice ? guidedReviewPrompt(session, guided) : null;
+  const guidedRetest = session.externalNote
+    ? {prompt:"Tạo một ví dụ mới nhắm vào điểm bạn ghi từ app khác. Dự đoán điều xảy ra và nêu điều kiện áp dụng."}
+    : quickReview && guided && !practice ? guidedReviewPrompt(session, guided) : null;
   pageTitle(source.topic, source.chapter + (quick ? (quickReview ? " · Ôn 5 phút" : " · Học 45 phút") : ""));
   if (session.stage < steps.length) app.append(renderTimer(session));
   const stages = make("div", "", "stages");
@@ -1260,6 +1403,7 @@ function renderSession() {
         : quick ? "Dự đoán cơ chế trước. Nếu có hai giả thuyết, nêu một điều kiện khiến chúng dự đoán khác nhau."
           : "Dựa vào điều bạn đã biết, thử dự đoán một cơ chế và ghi điều kiện bạn đang giả định.");
     if (quick) item.append(make("p", session.goal));
+    if (session.externalNote) item.append(make("p", "Điểm bạn ghi từ app khác · " + session.externalNote));
     item.append(answerForm("Câu trả lời đầu tiên", session.draft,
       value => { session.draft = value; persist(); }, quick ? "Lưu dự đoán và sang liên tưởng" : "Lưu câu trả lời và xem đoạn gốc",
       value => { session.attempt = value; moveTo(session, 2); }));
@@ -1336,6 +1480,7 @@ function renderSession() {
     else if (practice) item.append(make("p", practice.transfer));
     else if (goal) item.append(make("p", goal));
     if (quickReview && session.priorGap) item.append(make("p", "Điểm cần ôn · " + session.priorGap));
+    if (session.externalNote) item.append(make("p", "Điểm bạn ghi từ app khác · " + session.externalNote));
     if (comparison) item.append(make("p", "So với “" + comparison.topic
       + "”, điều kiện nào giúp bạn phân biệt khi nào áp dụng mỗi cách giải thích?"));
     if (!session.retest && !session.retestBlocked) {
@@ -1363,7 +1508,7 @@ function renderSession() {
       item.append(actions);
     } else {
       if (session.retest) item.append(make("p", "Bạn đã trả lời · " + session.retest, "stacked-answer"));
-      const solution = guidedRetest?.solution ?? practice?.solution;
+      const solution = guidedRetest ? guidedRetest.solution : practice?.solution;
       if (solution) item.append(make("p", "Lời giải để đối chiếu · " + solution));
       const gap = answerForm("Điểm còn vướng", session.gap,
         value => { session.gap = value; persist(); }, "Ghi lỗ hổng và kết thúc",
@@ -1422,6 +1567,7 @@ function renderSession() {
     if (guided) item.append(button("Xem gợi ý học tiếp", () => navigate("home"), true));
     else item.append(button(session.result === "gap" ? "Xem mục ôn" : "Về buổi học",
       () => navigate(session.result === "gap" ? "review" : "home"), true));
+    item.append(button("Tiếp tục ở app khác", () => openHandoff(session)));
     work.append(item);
   }
   const readings = make("div", "", "stack");
@@ -1443,7 +1589,7 @@ function render() {
   for (const tab of document.querySelectorAll("nav button")) {
     const selected = tab.dataset.view === view ||
       (view === "session" && tab.dataset.view === "home") || (view === "search" && tab.dataset.view === "library") ||
-      (view === "guided-source" && tab.dataset.view === "roadmap");
+      (view === "guided-source" && tab.dataset.view === "roadmap") || (view === "handoff" && tab.dataset.view === "review");
     if (selected) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
@@ -1451,6 +1597,7 @@ function render() {
   if (view === "home") renderHome();
   else if (view === "library" || view === "search") renderLibrary(view === "search");
   else if (view === "review") renderReview();
+  else if (view === "handoff") renderHandoff();
   else if (view === "backup") renderBackup();
   else if (view === "roadmap") renderRoadmap();
   else if (view === "guided-source") renderGuidedSource(guidedTopic);

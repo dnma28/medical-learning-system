@@ -161,3 +161,53 @@ test("two guided topics using the same textbook excerpt keep independent review 
   `), 2);
   assert.equal(run(`recommendNext(state, 1100).session.guideId;`), "torque");
 });
+
+test("handoff keeps complete source labels without copying textbook passages", () => {
+  const run = setup();
+  const contents = run(`
+    const source = {
+      id:"s", topic:"Lực", book:"Sách gốc", edition:"3e", chapter:"§2", page:"21",
+      url:"https://drive.google.com/file/d/example1/view", passage:"TEST-PRIVATE-PASSAGE",
+      locator:{page:26, blocks:[0, 2]}
+    };
+    const session = {goal:"Giải thích cánh tay đòn", result:"gap", gap:"Chưa xác định đường tác dụng"};
+    handoffPrompt(session, source) + handoffNotes(session, source);
+  `);
+  assert.match(contents, /3e · §2 · 21 · Trang PDF 26 · Khối 0, 2/);
+  assert.match(contents, /Chưa xác định đường tác dụng/);
+  assert.doesNotMatch(contents, /TEST-PRIVATE-PASSAGE/);
+});
+
+test("Anki export keeps one UTF-8 record and escapes HTML and separators", () => {
+  const run = setup();
+  const contents = run(`
+    ankiNote('# Câu hỏi "A"\\t<lực>', "B & C\\nTiếp", {
+      id:"s", topic:"Lực", book:"Sách gốc", edition:"3e", chapter:"§2", page:"21"
+    });
+  `);
+  const lines = contents.trimEnd().split("\n");
+  assert.equal(lines[0], "#separator:Tab");
+  assert.equal(lines[1], "#html:true");
+  assert.equal(lines[3], "#columns:Front\tBack");
+  assert.equal(lines.length, 5);
+  assert.deepEqual(lines[4].split("\t"), [
+    "&#35; Câu hỏi &quot;A&quot; &lt;lực&gt;", "B &amp; C<br>Tiếp<br><br>Nguồn · Sách gốc · 3e · §2 · 21"
+  ]);
+});
+
+test("a note from an external app starts a check without marking the learner as proficient", () => {
+  const run = setup();
+  assert.equal(run(`
+    const source = {id:"physics"};
+    const first = createSession(source, null, "quick");
+    first.guideId = "torque";
+    first.stage = 4;
+    first.result = "gap";
+    first.dueAt = 1200;
+    const again = externalFollowup(source, first, "Cần thử một trục khác");
+    const duplicate = externalFollowup(source, first, "Ghi chép khác");
+    again === duplicate && again.externalNote === "Cần thử một trục khác"
+      && again.stage === 3 && again.result === "" && first.dueAt === 1200 && first.result === "gap"
+      && !roadmapChecked(state.sessions).has("torque");
+  `), true);
+});

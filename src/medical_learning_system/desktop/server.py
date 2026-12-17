@@ -24,7 +24,7 @@ from medical_learning_system.hoc90.source_context import SourceContextUnavailabl
 MAX_PDF = 200 * 1024 * 1024
 INDEX = Path(__file__).with_name("index.html")
 PDF_HASH = r"[a-f0-9]{64}"
-DESKTOP_RELEASE = "windows-app-3"
+DESKTOP_RELEASE = "windows-app-4"
 
 
 def data_directory():

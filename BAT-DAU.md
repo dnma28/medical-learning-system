@@ -22,6 +22,15 @@ Bản ZIP dùng cho phát triển có `HOC90-Windows.cmd`. Cách chạy đó c�
 - Khi ghi lỗ hổng, chọn điểm muốn kiểm tra ở lượt sau. Bài mômen dùng các tình huống khác nhau để kiểm tra trục quay, cánh tay đòn, độ lớn lực hoặc điều kiện áp dụng. Kết quả tự kiểm tra và lịch ôn được giữ theo chủ đề của lộ trình.
 - Gói Windows có thể học và tìm trong PDF cục bộ. Đọc Drive trực tiếp cần quyền đọc tài liệu thông qua cấu hình Drive của dự án.
 
+## Tiếp tục ở app khác
+
+Từ màn hình hoàn thành một buổi hoặc trong **Ôn lỗ hổng**, chọn **Tiếp tục ở app khác**.
+
+- **ChatGPT, Gemini hoặc NotebookLM.** Xem nội dung trước khi sao chép. Mở đúng sách trong công cụ bạn dùng, rồi dán câu hỏi vào khung chat. Nội dung có tên sách, ấn bản, vị trí trang và điểm bạn đã ghi.
+- **Google Docs.** Tải tệp ghi chú Markdown. Trên máy tính chọn **Tệp → Mở → Tải lên** trong Google Docs rồi chọn tệp. Ghi chú giữ vị trí nguồn và tách câu trả lời của bạn khỏi sách gốc.
+- **Anki.** Tạo một thẻ bằng câu hỏi và đáp án bạn đã đối chiếu. Nhập tệp văn bản bằng kiểu thẻ **Cơ bản (Basic)**, dùng cột **Front** và **Back**.
+- **Trở về HỌC 90.** Ghi điểm còn muốn thử bằng **Mở lượt thử lại**. Ứng dụng dùng lượt tự kiểm tra đó để cập nhật kết quả và lịch ôn cục bộ. Bạn chủ động sao chép hoặc nhập tệp ở từng app.
+
 ## Học từ giáo trình
 
 - Vào **Thư viện**. Chọn file PDF từ máy hoặc nhập link dạng `https://drive.google.com/file/d/…/view` nếu máy đã cấu hình quyền đọc Drive từ backend dự án.
