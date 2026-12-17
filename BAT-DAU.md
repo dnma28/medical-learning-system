@@ -13,12 +13,20 @@
 - Với PDF ảnh chưa có lớp văn bản, đọc trang gốc và nhập đoạn đã đối chiếu cùng link và trang. HỌC 90 sẽ giữ theo cách nhập thủ công.
 - Trong một buổi, thử trả lời trước khi xem nguồn. Bạn có thể tạm dừng đồng hồ, dùng gợi ý theo mức, ghi lỗ hổng và đặt lịch kiểm tra lại.
 
+## Học rút gọn 45 phút
+
+Trong **Thư viện**, chọn **Học 45 phút** ở chủ đề bạn muốn học. Năm chặng lần lượt có mốc **5 phút định hướng, 7 phút tự nhớ, 8 phút liên tưởng, 15 phút đối chiếu sách và 10 phút kiểm tra chuyển giao**. Ghi ví dụ quen thuộc, quan hệ chung và điểm liên tưởng bắt đầu sai. Bạn có thể chuyển thẳng sang đối chiếu nếu chưa tìm được ví dụ phù hợp.
+
+Ở cuối buổi, giải thích cơ chế, nêu điều kiện áp dụng và ngoại lệ, rồi dự đoán điều xảy ra khi đổi một điều kiện trong tình huống mới. Sau khi đối chiếu, tự đánh giá cả ba tiêu chí hoặc ghi điểm còn vướng. Ứng dụng hiện thời gian đã học nếu bạn dùng đồng hồ. Lượt ôn 5 phút đầu được hẹn sau 24 giờ; khi đạt ở lượt đến hạn, lượt kế tiếp nhắm mốc ngày 7 tính từ buổi đầu. Nếu còn vướng, ứng dụng hẹn ôn lại vào hôm sau.
+
+Khi nâng cấp, đóng cửa sổ HỌC 90 đã mở từ bản cũ rồi chạy file `HOC90-Windows.cmd` trong thư mục mới. Dùng cùng trình duyệt và địa chỉ cũ để tiếp tục checkpoint.
+
 ## Tùy chọn và lưu dữ liệu
 
 - **AI cục bộ.** Nếu máy đã có Ollama và đã tải model cục bộ, nhập tên xuất hiện trong `ollama list` ở bước tự giải thích sau khi đã đối chiếu PDF. Gợi ý do model tạo cần được kiểm tra với trích dẫn trong đoạn sách.
 - **Drive.** Đọc trực tiếp bằng quyền đọc có sẵn của repo, qua Google Application Default Credentials hoặc `MLS_GOOGLE_DRIVE_OAUTH_JSON`. Nếu chưa cấu hình, bạn có thể tải đúng file gốc bằng tài khoản Drive rồi chọn PDF từ máy. Đường dẫn tự điền kèm PDF tải thủ công do người dùng xác nhận; chỉ lượt tải trực tiếp mới được đánh dấu là đã đọc từ Drive.
 - **Checkpoint.** Dùng cùng một trình duyệt và cùng địa chỉ 127.0.0.1:8765. Dữ liệu tiến độ nằm trong trình duyệt. Chọn **Sao lưu** để xuất JSON. JSON chứa câu trả lời và đoạn sách, không chứa file PDF. Bản PDF được lưu riêng tại `%LOCALAPPDATA%\HOC90\sources`.
-- Đây là hồ sơ cá nhân trên một máy. Backend Supabase và đồng bộ trực tiếp giữa thiết bị cần được thiết lập và kiểm tra riêng. Lịch ôn cục bộ là 1/3/7 ngày theo tự đánh giá và không tự gán M0–M7.
+- Đây là hồ sơ cá nhân trên một máy. Backend Supabase và đồng bộ trực tiếp giữa thiết bị cần được thiết lập và kiểm tra riêng. Lịch ôn cục bộ của chế độ 90 phút là 1/3/7 ngày. Cả hai chế độ lưu kết quả tự đánh giá riêng với M0–M7.
 
 ## Chạy trong repo đang phát triển
 

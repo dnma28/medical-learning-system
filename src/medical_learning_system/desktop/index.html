@@ -50,6 +50,8 @@ input,textarea,select { color:var(--ink); background:#fbfcfa; width:100%; paddin
 textarea { min-height:105px; resize:vertical; }
 .form-grid { display:grid; gap:10px; grid-template-columns:1fr 1fr; }
 .full { grid-column:1/-1; }
+.compact-answer { min-height:66px; }
+.stacked-answer { white-space:pre-line; }
 .confirm { display:flex; align-items:center; gap:8px; font-weight:500; }
 .confirm input { width:auto; }
 .page-image { width:100%; height:auto; border:1px solid var(--line); margin-top:12px; }
@@ -125,7 +127,10 @@ const foundations = [
   ["Hóa học", "Nguyên tử, liên kết, mol, dung dịch, axit–bazơ và cân bằng.", "Nối sang dịch cơ thể, hệ đệm và hóa sinh."]
 ];
 const steps = ["Tổng quan", "Tự nhớ lại", "Tự giải thích", "Kiểm tra lại"];
+const quickSteps = ["Định hướng", "Tự nhớ lại", "Liên tưởng", "Đối chiếu sách", "Kiểm tra chuyển giao"];
 const studyMinutes = [5, 10, 55, 20];
+const quickMinutes = [5, 7, 8, 15, 10];
+const quickReviewMinutes = [0, 0, 0, 0, 5];
 const reviewMinutes = [0, 5, 10, 10];
 const reviewIntervals = [1, 3, 7];
 const minute = 60000;
@@ -179,7 +184,7 @@ function validState(data) {
         || !["draft","retestDraft","attempt","retest","gap","priorGap"].every(key => typeof session[key] === "string")) return false;
     const timer = session.timer;
     if (timer && (![timer.elapsed, timer.minutes].every(items => Array.isArray(items)
-        && items.length === 4 && items.every(value => Number.isFinite(value) && value >= 0))
+        && items.length === sessionSteps(session).length && items.every(value => Number.isFinite(value) && value >= 0))
         || (timer.startedAt !== null && !Number.isFinite(timer.startedAt)))) return false;
     sessionIds.add(session.id);
   }
@@ -227,26 +232,43 @@ function openSession(session) {
   persist();
   navigate("session");
 }
-function createSession(source, prior) {
+function createSession(source, prior, mode = prior?.mode) {
+  const quickReview = mode === "quick" && Boolean(prior);
   const session = {
-    id:createId(), sourceId:source.id, stage:prior ? 1 : 0,
+    id:createId(), sourceId:source.id, mode, stage:quickReview ? 3 : prior ? 1 : 0,
+    goal:quickReview ? prior.goal : undefined,
     draft:"", retestDraft:"", attempt:"", retest:"",
     hint:0, gap:"", priorGap:prior?.gap || "", priorId:prior?.id, route:"", result:""
   };
   state.sessions.push(session);
   return session;
 }
-function startSession(source, prior, nextReview) {
-  const session = createSession(source, prior);
+function startSession(source, prior, nextReview, mode) {
+  const session = createSession(source, prior, mode);
   if (nextReview) session.nextReviewId = nextReview.id;
   openSession(session);
 }
+function sessionSteps(session) {
+  return session.mode === "quick" ? quickSteps : steps;
+}
+function timerIndex(session) {
+  if (session.mode !== "quick") return session.stage;
+  if (session.stage === 2) return session.analogyConfirmed ? 3 : 2;
+  return session.stage === 3 ? 4 : session.stage;
+}
+function inAnalogyStage(session) {
+  return session.mode === "quick" && session.stage === 2 && !session.analogyConfirmed;
+}
 function timerFor(session) {
+  if (session.timer) return session.timer;
   const previous = state.sessions.slice(0, state.sessions.indexOf(session))
     .findLast(item => item.sourceId === session.sourceId && item.stage === 4);
-  session.timer ??= {
-    elapsed:[0, 0, 0, 0],
-    minutes:[...(session.priorId || session.priorGap || previous ? reviewMinutes : studyMinutes)],
+  const duration = session.mode === "quick"
+    ? (session.priorId ? quickReviewMinutes : quickMinutes)
+    : (session.priorId || session.priorGap || previous ? reviewMinutes : studyMinutes);
+  session.timer = {
+    elapsed:duration.map(() => 0),
+    minutes:[...duration],
     startedAt:null
   };
   return session.timer;
@@ -254,7 +276,7 @@ function timerFor(session) {
 function pauseTimer(session, now = Date.now()) {
   const timer = session?.timer;
   if (!timer || timer.startedAt === null || session.stage >= steps.length) return;
-  timer.elapsed[session.stage] += Math.max(0, now - timer.startedAt);
+  timer.elapsed[timerIndex(session)] += Math.max(0, now - timer.startedAt);
   timer.startedAt = null;
   persist();
 }
@@ -265,6 +287,7 @@ function clock(milliseconds) {
 }
 function renderTimer(session) {
   const timer = timerFor(session);
+  const index = timerIndex(session);
   const panel = make("section", "", "card timer");
   panel.setAttribute("aria-label", "Bộ đếm thời gian học");
   const total = make("div", "Cả buổi");
@@ -283,14 +306,14 @@ function renderTimer(session) {
     update();
   }, true);
   actions.append(toggle, button("+5 phút cho chặng", () => {
-    timer.minutes[session.stage] += 5;
+    timer.minutes[index] += 5;
     persist();
     update();
   }));
   function update() {
     const active = timer.startedAt !== null;
     const interval = active ? Math.max(0, Date.now() - timer.startedAt) : 0;
-    const remaining = timer.minutes[session.stage] * minute - timer.elapsed[session.stage] - interval;
+    const remaining = timer.minutes[index] * minute - timer.elapsed[index] - interval;
     const totalRemaining = timer.minutes.reduce((sum, value) => sum + value * minute, 0)
       - timer.elapsed.reduce((sum, value) => sum + value, 0) - interval;
     totalValue.textContent = clock(totalRemaining);
@@ -314,6 +337,22 @@ function scheduleReview(session, now) {
   const prior = getSession(session.priorId);
   const independent = session.result === "self-reported" && !session.hint && !session.blocked;
   const early = prior?.dueAt > now;
+  if (session.mode === "quick") {
+    session.reviewAnchorAt = prior?.reviewAnchorAt ?? now;
+    if (!prior || !independent) {
+      session.reviewLevel = 0;
+      session.dueAt = early ? Math.min(now + day, prior.dueAt) : now + day;
+    } else if (early) {
+      session.reviewLevel = prior.reviewLevel;
+      session.dueAt = prior.dueAt;
+    } else if (prior.reviewLevel === 0) {
+      session.reviewLevel = 1;
+      session.dueAt = Math.max(now + day, session.reviewAnchorAt + 7 * day);
+    } else {
+      session.reviewLevel = 2;
+    }
+    return;
+  }
   if (early && independent) {
     session.reviewLevel = prior.reviewLevel;
     session.dueAt = prior.dueAt;
@@ -344,7 +383,7 @@ function renderHome() {
   heading.tabIndex = -1;
   hero.append(heading);
   hero.append(make("p", resumable
-    ? source.topic + " · Checkpoint: " + steps[current.stage]
+    ? source.topic + " · " + sessionSteps(current)[timerIndex(current)]
     : "Chọn một đoạn sách gốc. Nhìn tổng quan, tự nhớ lại, rồi dựng dần lời giải từ các điều kiện và cơ chế trong đoạn sách."));
   hero.append(resumable
     ? button("Mở checkpoint", () => openSession(current), true)
@@ -353,6 +392,7 @@ function renderHome() {
   const grid = make("div", "", "grid");
   const choices = [
     ["Học kiến thức mới", "Xem vị trí của chủ đề trong chương rồi học từng bước.", "Chọn chủ đề", "library"],
+    ["Học 45 phút", "Chọn một câu hỏi hẹp, thử liên tưởng rồi đối chiếu sách và làm câu chuyển giao.", "Chọn bài học 45 phút", "library"],
     ["Ôn kiến thức cũ", "Mở lỗ hổng đã ghi hoặc tự ôn lại một chủ đề đã học.", "Mở mục ôn", "review"],
     ["Tra cứu câu hỏi", "Tìm chủ đề, tên sách hoặc từ khóa trong các đoạn đã lưu.", "Tìm trong thư viện", "search"]
   ];
@@ -386,7 +426,12 @@ function sourceCard(source, onDomainChange) {
   const item = card(source.topic, [domainName(source.domain), source.book, source.edition, source.chapter, source.page].join(" · "));
   const latest = state.sessions.findLast(session => session.sourceId === source.id);
   if (latest && latest.stage < steps.length) item.append(button("Tiếp tục chủ đề", () => openSession(latest)));
-  else item.append(button(latest ? "Ôn chủ đề" : "Bắt đầu học", () => startSession(source, latest)));
+  else {
+    const actions = make("div", "", "actions");
+    actions.append(button(latest ? "Ôn chủ đề" : "Bắt đầu học", () => startSession(source, latest)),
+      button("Học 45 phút", () => startSession(source, null, null, "quick")));
+    item.append(actions);
+  }
   if (onDomainChange) {
     const classification = document.createElement("details");
     classification.className = "section-title";
@@ -651,7 +696,9 @@ function renderReview() {
     const item = card(source.topic, description);
     const early = session.dueAt > now;
     const label = early ? "Ôn sớm" : "Làm lượt ôn";
-    const date = early ? "Hẹn ôn " + reviewDate(session.dueAt) : "Có thể ôn hôm nay";
+    const date = early ? "Hẹn ôn " + reviewDate(session.dueAt)
+      : session.mode === "quick" && session.reviewLevel === 2 ? "Đã qua hai mốc. Có thể ôn thêm."
+      : "Có thể ôn hôm nay";
     item.append(make("p", date, "muted"), button(label, () => startSession(source, session), !early));
     list.append(item);
   }
@@ -704,6 +751,7 @@ function moveTo(session, stage) {
   pauseTimer(session, now);
   const from = session.stage;
   const answers = stage === 2 ? {answer:session.attempt, blocked:Boolean(session.blocked)}
+    : stage === 3 && session.mode === "quick" ? {sourceCheck:session.sourceCheck}
     : stage === steps.length ? {answer:session.retest, result:session.result, gap:session.gap, hint:session.hint}
       : {};
   state.events ??= [];
@@ -739,6 +787,90 @@ function answerForm(label, initial, onDraft, actionLabel, onSubmit) {
     if (input.value.trim()) onSubmit(input.value.trim());
   });
   form.append(field, send);
+  return form;
+}
+function shortAnswers(fields, initial, actionLabel, onDraft, onSubmit) {
+  const form = make("form", "", "stack");
+  const inputs = fields.map(([key, name]) => {
+    const field = make("label", name);
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.className = "compact-answer";
+    input.maxLength = 1500;
+    input.required = true;
+    input.value = initial?.[key] || "";
+    input.addEventListener("input", () => onDraft(key, input.value));
+    field.append(input);
+    form.append(field);
+    return [key, input];
+  });
+  const submit = make("button", actionLabel, "button primary");
+  submit.type = "submit";
+  form.append(submit);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const answers = Object.fromEntries(inputs.map(([key, input]) => [key, input.value.trim()]));
+    if (Object.values(answers).every(Boolean)) onSubmit(answers);
+  });
+  return form;
+}
+function renderAnalogy(session) {
+  const panel = card("Liên tưởng", "Chọn một ví dụ quen thuộc từ Toán, Vật lý, Hóa học hoặc đời sống. Thử chỉ ra quan hệ chung và ranh giới của nó.");
+  const fields = [["example", "Ví dụ mình đã hiểu"], ["relation", "Quan hệ nào giống nhau?"],
+    ["limit", "Giả định nào khác hoặc liên tưởng sai ở đâu?"]];
+  function complete(answers) {
+    const now = Date.now();
+    const running = session.timer?.startedAt != null;
+    pauseTimer(session, now);
+    session.analogy = answers;
+    session.analogyConfirmed = true;
+    if (running) session.timer.startedAt = now;
+    state.events ??= [];
+    state.events.push({id:createId(), sessionId:session.id, sourceId:session.sourceId,
+      at:now, type:"analogy", analogy:answers});
+    persist();
+    render();
+    workFocus();
+  }
+  panel.append(shortAnswers(fields, session.analogyDraft, "Lưu liên tưởng và đối chiếu sách",
+    (key, value) => { (session.analogyDraft ??= {})[key] = value; persist(); }, complete));
+  const actions = make("div", "", "actions");
+  actions.append(button("Chưa có liên tưởng phù hợp", () => complete(null)));
+  panel.append(actions);
+  return panel;
+}
+
+const transferFields = [
+  ["mechanism", "Giải thích cơ chế bằng lời của bạn"],
+  ["boundary", "Nêu điều kiện áp dụng và một trường hợp ngoại lệ"],
+  ["transfer", "Đổi một điều kiện trong tình huống mới. Dự đoán điều xảy ra và giải thích"]
+];
+
+function assessTransfer(session, finish) {
+  const form = make("form", "", "stack");
+  form.append(make("p", "Tự đối chiếu ba phần trên với nguồn trước khi xác nhận.", "muted"));
+  const checks = ["Mình giải thích đúng cơ chế", "Mình nêu đúng điều kiện và ngoại lệ",
+    "Mình giải thích được hệ quả khi đổi điều kiện"].map((text, index) => {
+    const label = make("label", text, "confirm");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.required = true;
+    input.checked = Boolean(session.transferChecks?.[index]);
+    input.addEventListener("change", () => {
+      (session.transferChecks ??= [false, false, false])[index] = input.checked;
+      persist();
+    });
+    label.prepend(input);
+    form.append(label);
+    return input;
+  });
+  const submit = make("button", "Xác nhận đã đạt cả ba tiêu chí", "button");
+  submit.type = "submit";
+  form.append(submit);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (checks.every(input => input.checked)) finish();
+  });
   return form;
 }
 function evidence(source, visible) {
@@ -805,37 +937,52 @@ function renderSession() {
   if (!session) { navigate("home"); return; }
   const source = getSource(session.sourceId);
   const comparison = getSource(session.comparisonSourceId);
-  pageTitle(source.topic, source.chapter);
+  const quick = session.mode === "quick";
+  const analogy = inAnalogyStage(session);
+  const quickReview = quick && session.priorId;
+  pageTitle(source.topic, source.chapter + (quick ? (quickReview ? " · Ôn 5 phút" : " · Học 45 phút") : ""));
   if (session.stage < steps.length) app.append(renderTimer(session));
   const stages = make("div", "", "stages");
   stages.setAttribute("aria-label", "Tiến độ buổi học");
-  for (const [index, label] of steps.entries()) {
+  const labels = sessionSteps(session);
+  const visibleLabels = quickReview ? [[4, labels[4]]] : labels.entries();
+  for (const [index, label] of visibleLabels) {
     const stage = make("span", label, "stage");
-    if (index === session.stage) stage.setAttribute("aria-current", "step");
+    if (session.stage < steps.length && index === timerIndex(session)) stage.setAttribute("aria-current", "step");
     stages.append(stage);
   }
   app.append(stages);
   const layout = make("div", "", "layout");
   const work = make("div", "", "stack");
   if (session.stage === 0) {
-    const item = card("Nhìn tổng quan", "Xác định nhiệm vụ của chủ đề trong chương trước khi đi sâu vào từng điều kiện và cơ chế.");
-    const list = make("ol");
-    for (const line of ["Xác định câu hỏi chính của mục " + source.chapter + ".",
-      "Nhớ lại những khái niệm hoặc điều kiện mà câu hỏi dựa vào.",
-      "Dựng lời giải của bạn và đối chiếu với đoạn sách.",
-      "Thử giải thích lại khi thay đổi một điều kiện."]) list.append(make("li", line));
-    const actions = make("div", "", "actions");
-    actions.append(button("Bắt đầu tự nhớ lại", () => moveTo(session, 1), true));
-    item.append(list, actions);
-    work.append(item);
+    if (quick) {
+      const panel = card("Định hướng", "Chọn đúng một câu hỏi bạn muốn giải thích được ở cuối buổi.");
+      panel.append(answerForm("Câu hỏi của buổi học", session.goal || "",
+        value => { session.goal = value; persist(); }, "Bắt đầu tự nhớ lại",
+        value => { session.goal = value; moveTo(session, 1); }));
+      work.append(panel);
+    } else {
+      const item = card("Nhìn tổng quan", "Xác định nhiệm vụ của chủ đề trong chương trước khi đi sâu vào từng điều kiện và cơ chế.");
+      const list = make("ol");
+      for (const line of ["Xác định câu hỏi chính của mục " + source.chapter + ".",
+        "Nhớ lại những khái niệm hoặc điều kiện mà câu hỏi dựa vào.",
+        "Dựng lời giải của bạn và đối chiếu với đoạn sách.",
+        "Thử giải thích lại khi thay đổi một điều kiện."]) list.append(make("li", line));
+      const actions = make("div", "", "actions");
+      actions.append(button("Bắt đầu tự nhớ lại", () => moveTo(session, 1), true));
+      item.append(list, actions);
+      work.append(item);
+    }
   } else if (session.stage === 1) {
     const item = card("Tự nhớ lại", session.priorGap
       ? "Điểm cần ôn từ lượt trước · " + session.priorGap
       : session.priorId
         ? "Nhớ lại bằng lời của bạn: chủ đề giải thích hiện tượng gì, dựa trên điều kiện nào và dẫn tới hệ quả gì?"
-        : "Dựa vào điều bạn đã biết, thử dự đoán một cơ chế và ghi điều kiện bạn đang giả định.");
+        : quick ? "Dự đoán cơ chế trước. Nếu có hai giả thuyết, nêu một điều kiện khiến chúng dự đoán khác nhau."
+          : "Dựa vào điều bạn đã biết, thử dự đoán một cơ chế và ghi điều kiện bạn đang giả định.");
+    if (quick) item.append(make("p", session.goal));
     item.append(answerForm("Câu trả lời đầu tiên", session.draft,
-      value => { session.draft = value; persist(); }, "Lưu câu trả lời và xem đoạn gốc",
+      value => { session.draft = value; persist(); }, quick ? "Lưu dự đoán và sang liên tưởng" : "Lưu câu trả lời và xem đoạn gốc",
       value => { session.attempt = value; moveTo(session, 2); }));
     const actions = make("div", "", "actions");
     actions.append(button("Đã thử nhưng còn kẹt", () => {
@@ -845,12 +992,19 @@ function renderSession() {
     }));
     item.append(actions);
     work.append(item);
+  } else if (analogy) {
+    work.append(renderAnalogy(session));
   } else if (session.stage === 2) {
     const guidance = session.route === "prerequisite"
       ? "Chọn điều kiện hoặc thuật ngữ bạn chưa hiểu và tìm câu giải thích trong đoạn gốc. Ghi lại phần còn thiếu để ôn ở lượt sau."
       : "Đối chiếu câu trả lời với đoạn gốc và dựng lại lời giải từ điều kiện ban đầu đến kết quả.";
-    const item = card(session.route === "prerequisite" ? "Ôn kiến thức tiên quyết" : "Tự giải thích", guidance);
+    const item = card(quick ? "Đối chiếu sách gốc" : session.route === "prerequisite" ? "Ôn kiến thức tiên quyết" : "Tự giải thích", guidance);
     if (session.attempt) item.append(make("p", "Bạn đã trả lời · " + session.attempt));
+    if (quick && session.analogy) {
+      item.append(make("p", "Ví dụ · " + session.analogy.example),
+        make("p", "Quan hệ chung · " + session.analogy.relation),
+        make("p", "Giới hạn bạn dự đoán · " + session.analogy.limit));
+    }
     const list = make("ol");
     for (const hint of hints.slice(0,session.hint)) list.append(make("li", hint));
     const actions = make("div", "", "actions");
@@ -860,39 +1014,61 @@ function renderSession() {
       render();
       workFocus();
     }));
-    actions.append(button("Làm câu kiểm tra lại", () => moveTo(session, 3), true));
     item.append(list, actions);
-    if (!session.route) {
-      const needsFoundation = session.blocked || session.priorGap;
-      const suggestion = card("Chọn bước tiếp theo", session.blocked
-        ? "Đề xuất chọn một thuật ngữ hoặc điều kiện khiến bạn kẹt, đối chiếu đoạn gốc rồi thử giải thích lại."
-        : session.priorGap
-        ? "Đề xuất ôn lại chỗ vướng đã ghi · " + session.priorGap
-        : "Đề xuất đối chiếu câu trả lời với đoạn gốc trước khi kiểm tra lại.");
-      const choices = make("div", "", "actions");
-      for (const [label, route] of [["Học tiếp", "continue"], ["Ôn kiến thức tiên quyết", "prerequisite"]]) {
-        choices.append(button(label, () => {
-          session.route = route;
-          persist();
-          render();
-          workFocus();
-        }, route === (needsFoundation ? "prerequisite" : "continue")));
-      }
-      choices.append(button("Thử kiểm tra lại", () => moveTo(session, 3)));
-      suggestion.append(choices);
-      work.append(suggestion);
-    } else work.append(item);
+    if (quick) {
+      item.append(answerForm("Đoạn gốc xác nhận điều gì? Bạn cần sửa hoặc kiểm tra thêm điều gì?",
+        session.sourceCheck || "", value => { session.sourceCheck = value; persist(); },
+        "Lưu đối chiếu và kiểm tra chuyển giao", value => {
+          session.sourceCheck = value;
+          moveTo(session, 3);
+        }));
+      work.append(item);
+    } else {
+      actions.append(button("Làm câu kiểm tra lại", () => moveTo(session, 3), true));
+      if (!session.route) {
+        const needsFoundation = session.blocked || session.priorGap;
+        const suggestion = card("Chọn bước tiếp theo", session.blocked
+          ? "Đề xuất chọn một thuật ngữ hoặc điều kiện khiến bạn kẹt, đối chiếu đoạn gốc rồi thử giải thích lại."
+          : session.priorGap
+          ? "Đề xuất ôn lại chỗ vướng đã ghi · " + session.priorGap
+          : "Đề xuất đối chiếu câu trả lời với đoạn gốc trước khi kiểm tra lại.");
+        const choices = make("div", "", "actions");
+        for (const [label, route] of [["Học tiếp", "continue"], ["Ôn kiến thức tiên quyết", "prerequisite"]]) {
+          choices.append(button(label, () => {
+            session.route = route;
+            persist();
+            render();
+            workFocus();
+          }, route === (needsFoundation ? "prerequisite" : "continue")));
+        }
+        choices.append(button("Thử kiểm tra lại", () => moveTo(session, 3)));
+        suggestion.append(choices);
+        work.append(suggestion);
+      } else work.append(item);
+    }
   } else if (session.stage === 3) {
-    const item = card("Kiểm tra lại", "Tự giải thích cơ chế bằng lời của bạn. Sau đó chọn một điều kiện, thay đổi nó và dự đoán hệ quả.");
+    const item = card(quick ? "Kiểm tra chuyển giao" : "Kiểm tra lại", quickReview
+      ? "Dùng một tình huống khác buổi trước. Tự trả lời trước khi xem lại nguồn."
+      : "Tự giải thích cơ chế bằng lời của bạn. Sau đó chọn một điều kiện, thay đổi nó và dự đoán hệ quả.");
+    const goal = quick && (session.goal || getSession(session.priorId)?.goal);
+    if (goal) item.append(make("p", goal));
+    if (quickReview && session.priorGap) item.append(make("p", "Điểm cần ôn · " + session.priorGap));
     if (comparison) item.append(make("p", "So với “" + comparison.topic
       + "”, điều kiện nào giúp bạn phân biệt khi nào áp dụng mỗi cách giải thích?"));
     if (!session.retest && !session.retestBlocked) {
-      item.append(answerForm("Câu trả lời kiểm tra lại", session.retestDraft,
+      if (quick) item.append(shortAnswers(transferFields, session.transferDraft, "Lưu và tự đối chiếu",
+        (key, value) => { (session.transferDraft ??= {})[key] = value; persist(); }, answers => {
+          session.retest = transferFields.map(([key, label]) => label + " · " + answers[key]).join("\n");
+          persist();
+          render();
+          workFocus();
+        }));
+      else item.append(answerForm("Câu trả lời kiểm tra lại", session.retestDraft,
         value => { session.retestDraft = value; persist(); }, "Lưu và tự đối chiếu",
         value => { session.retest = value; persist(); render(); workFocus(); }));
       const actions = make("div", "", "actions");
       actions.append(button("Vẫn chưa giải thích được", () => {
-        session.retest = session.retestDraft.trim();
+        session.retest = quick ? Object.values(session.transferDraft ?? {}).join("\n").trim() : session.retestDraft.trim();
         session.retestBlocked = true;
         persist();
         render();
@@ -900,19 +1076,19 @@ function renderSession() {
       }));
       item.append(actions);
     } else {
-      if (session.retest) item.append(make("p", "Bạn đã trả lời · " + session.retest));
+      if (session.retest) item.append(make("p", "Bạn đã trả lời · " + session.retest, "stacked-answer"));
       const gap = answerForm("Điểm còn vướng", session.gap,
         value => { session.gap = value; persist(); }, "Ghi lỗ hổng và kết thúc",
         value => { session.gap = value; session.result = "gap"; moveTo(session, steps.length); });
       item.append(gap);
       if (!session.retestBlocked) {
-        const actions = make("div", "", "actions");
-        actions.append(button("Tự đánh giá đã giải thích được", () => {
+        function finish() {
           session.gap = "";
           session.result = "self-reported";
           moveTo(session, steps.length);
-        }));
-        item.append(actions);
+        }
+        if (quick) item.append(assessTransfer(session, finish));
+        else item.append(button("Tự đánh giá đã giải thích được", finish));
       }
     }
     work.append(item);
@@ -920,6 +1096,9 @@ function renderSession() {
     const item = card("Đã lưu buổi học", session.result === "gap"
       ? "Lỗ hổng đã ghi · " + session.gap : "Kết quả đã lưu dưới dạng tự đánh giá.");
     if (session.dueAt) item.append(make("p", "Lượt ôn tiếp theo · " + reviewDate(session.dueAt), "status"));
+    if (quick && session.timer?.elapsed.some(Boolean)) {
+      item.append(make("p", "Thời gian đã học · " + clock(session.timer.elapsed.reduce((sum, time) => sum + time, 0)), "muted"));
+    }
     const following = getSession(session.followingId);
     if (following) item.append(button("Ôn tiếp chủ đề B", () => openSession(following), true));
     item.append(button(session.result === "gap" ? "Xem mục ôn" : "Về buổi học",
@@ -928,9 +1107,9 @@ function renderSession() {
   }
   const readings = make("div", "", "stack");
   const retestDone = Boolean(session.retest || session.retestBlocked);
-  readings.append(evidence(source, session.stage === 2 || retestDone));
+  readings.append(evidence(source, (session.stage === 2 && !analogy) || retestDone));
   if (comparison && retestDone) readings.append(evidence(comparison, true));
-  if (session.stage === 2 && session.route && source.locator) readings.append(tutorCard(source, session));
+  if (session.stage === 2 && !analogy && (quick || session.route) && source.locator) readings.append(tutorCard(source, session));
   layout.append(work, readings);
   app.append(layout);
 }
