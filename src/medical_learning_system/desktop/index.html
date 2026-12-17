@@ -84,7 +84,7 @@ ol { padding-left:24px; }
   <div class="brand"><span>90</span> Học nền tảng y học</div>
   <nav aria-label="Điều hướng">
     <button type="button" data-view="home">Buổi học</button>
-    <button type="button" data-view="roadmap">Lộ trình</button>
+    <button type="button" data-view="roadmap">Cây tri thức</button>
     <button type="button" data-view="library">Thư viện</button>
     <button type="button" data-view="review">Ôn lỗ hổng</button>
     <button type="button" data-view="backup">Sao lưu</button>
@@ -403,13 +403,13 @@ function renderHome() {
     hero.append(make("p", status + (session.gap ? " Điểm cần ôn · " + session.gap : "")));
     actions.append(button("Bắt đầu buổi học", () => startSession(source, session), true));
   } else if (next.kind === "learn") {
-    hero.append(make("p", topic.goal + (topic.practice ? " Có bài tập sẵn để bắt đầu ngay." : "")));
+    hero.append(make("p", topic.goal + (topic.practice ? " Có bài gia sư để học ngay." : "")));
     actions.append(button("Bắt đầu buổi học", () => openRoadmapTopic(topic), true));
   } else {
     hero.append(make("p", "Bạn đã tự kiểm tra các bài trong lộ trình nhập môn. Mở thư viện để chọn chủ đề muốn học sâu hơn."));
     actions.append(button("Chọn chủ đề", () => navigate("library"), true));
   }
-  actions.append(button("Xem lộ trình", () => navigate("roadmap")));
+  actions.append(button("Xem cây tri thức", () => navigate("roadmap")));
   hero.append(actions);
   app.append(hero);
   const grid = make("div", "", "grid");
@@ -464,19 +464,19 @@ function startGuidedSession(source, topic) {
   openSession(session);
 }
 
+function openGuidedSource(topic) {
+  topicOpenedAt = Date.now();
+  guidedTopic = topic;
+  navigate("guided-source");
+}
+
 function openRoadmapTopic(topic) {
   topicOpenedAt = Date.now();
-  if (!topic.practice) {
-    guidedTopic = topic;
-    navigate("guided-source");
-    return;
-  }
-
   let source = getSource(starterId(topic));
   if (!source) {
     source = {
-      id:starterId(topic), topic:topic.title, domain:topic.domain, book:"Bài tập HỌC 90",
-      edition:"Gói nhập môn", chapter:topic.title, page:"Ví dụ tự tạo", passage:topic.practice, url:""
+      id:starterId(topic), topic:topic.title, domain:topic.domain, book:"Bài nền HỌC 90",
+      edition:"Giáo trình mở OpenStax", chapter:topic.title, page:"Mục web", passage:topic.practice, url:""
     };
     state.sources.push(source);
   }
@@ -486,28 +486,63 @@ function openRoadmapTopic(topic) {
 function renderRoadmap() {
   const checked = roadmapChecked(state.sessions);
   const recommendation = recommendNext(state, Date.now()).topic;
-  pageTitle("Lộ trình nền tảng", "Từ đọc số liệu đến giải thích vận động. "
+  pageTitle("Cây tri thức", "Từ đọc số liệu đến giải thích vận động. "
     + roadmapTopics.filter(topic => checked.has(topic.id)).length + "/" + roadmapTopics.length + " bài đã tự kiểm tra.");
   for (const phase of roadmap) {
     const section = make("section", "", "section-title");
     section.append(make("h2", phase.title, "section-title"));
     const grid = make("div", "", "grid");
     for (const topic of phase.topics) {
+      const block = knowledgeBlock(topic, checked);
       const item = make("article", "", "card");
       item.append(make("h3", topic.title), make("p", topic.goal, "muted"));
       const status = checked.has(topic.id) ? "Đã tự kiểm tra"
-        : recommendation === topic ? "Đề xuất học tiếp"
-        : topic.practice ? "Có bài tập sẵn" : "Cần chọn nguồn";
+        : recommendation === topic ? "Đề xuất học tiếp" : "Có bài học sẵn";
       item.append(make("span", status, "status"));
+      const links = Object.entries(knowledgeLinks[topic.id] ?? {});
+      if (links.length || block.leadsTo.length) {
+        const relations = document.createElement("details");
+        relations.className = "section-title";
+        relations.append(make("summary", "Xem các bài liên kết"));
+        const list = make("ul");
+        for (const [id, reason] of links) {
+          const before = roadmapTopics.find(entry => entry.id === id);
+          const entry = make("li", before.title + " · " + reason);
+          list.append(entry);
+        }
+        if (links.length) relations.append(make("p", "Kiến thức hỗ trợ"), list);
+        if (block.leadsTo.length) relations.append(make("p", "Nối sang " + block.leadsTo.map(entry => entry.title).join(", ")));
+        item.append(relations);
+      }
       const actions = make("div", "", "actions");
-      actions.append(button(topic.practice ? "Mở bài tập" : "Chọn nguồn", () => openRoadmapTopic(topic),
-        recommendation === topic));
+      actions.append(button("Học với gia sư", () => openRoadmapTopic(topic), recommendation === topic));
+      if (topic.keywords) actions.append(button("Dùng sách của mình", () => openGuidedSource(topic)));
       item.append(actions);
       grid.append(item);
     }
     section.append(grid);
     app.append(section);
   }
+}
+
+function renderKnowledgeBlock(topic) {
+  const block = knowledgeBlock(topic, roadmapChecked(state.sessions));
+  const panel = card("Khối kiến thức của buổi", topic.goal);
+  if (block.prerequisites.length) {
+    const list = make("ol");
+    for (const entry of block.prerequisites) {
+      const recap = document.createElement("details");
+      recap.append(make("summary", entry.topic.title + (entry.checked ? " · Đã tự kiểm tra" : "")),
+        make("p", entry.topic.recap), make("p", entry.reason, "muted"),
+        sourceLink(entry.topic.reference[0], openstax + entry.topic.reference[1]));
+      const item = make("li");
+      item.append(recap);
+      list.append(item);
+    }
+    panel.append(make("p", "Mở phần kiến thức nền còn vướng trước khi trả lời.", "muted"), list);
+  }
+  if (block.leadsTo.length) panel.append(make("p", "Bài có thể học tiếp · " + block.leadsTo.map(entry => entry.title).join(", "), "muted"));
+  return panel;
 }
 
 function renderGuidedSource(topic) {
@@ -546,7 +581,7 @@ function renderGuidedSource(topic) {
     panel.append(form);
   }
   const actions = make("div", "", "actions");
-  actions.append(button("Về lộ trình", () => navigate("roadmap")));
+  actions.append(button("Về cây tri thức", () => navigate("roadmap")));
   panel.append(actions);
   layout.append(panel, renderSourceForm(topic));
   app.append(layout);
@@ -557,7 +592,7 @@ function sourceCard(source, onDomainChange) {
   const latest = state.sessions.findLast(session => session.sourceId === source.id);
   const practice = sourcePractice(source);
   if (practice) {
-    item.append(button("Mở bài tập", () => startGuidedSession(source, practice)));
+    item.append(button("Học với gia sư", () => openRoadmapTopic(practice)));
     return item;
   }
   if (latest && latest.stage < steps.length) item.append(button("Tiếp tục chủ đề", () => openSession(latest)));
@@ -588,6 +623,7 @@ function sourceCard(source, onDomainChange) {
 function renderLibrary(onlySearch) {
   pageTitle(onlySearch ? "Tra cứu câu hỏi" : "Thư viện nền tảng",
     "Tìm trong các đoạn sách bạn đã lưu theo từ khóa và lĩnh vực.");
+  if (!onlySearch) app.append(button("Mở cây tri thức", () => navigate("roadmap"), true));
   const layout = make("div", "", onlySearch ? "stack section-title" : "layout");
   const collection = make("section", "", "stack");
   const filters = make("div", "", "form-grid");
@@ -835,6 +871,8 @@ function downloadStudyFile(filename, content, mimeType = "text/plain;charset=utf
 }
 
 function handoffReference(source) {
+  const lesson = sourcePractice(source);
+  if (lesson) return lesson.reference[0] + " · " + openstax + lesson.reference[1];
   const details = [source.book, source.edition, source.chapter, source.page].filter(Boolean);
   if (source.locator && source.page !== "Trang PDF " + source.locator.page) {
     details.push("Trang PDF " + source.locator.page);
@@ -855,7 +893,7 @@ function handoffPrompt(session, source) {
   return [
     "Tiếp tục một buổi HỌC 90 bằng tiếng Việt, giữ thuật ngữ tiếng Anh khi hữu ích.",
     sourcePractice(source)
-      ? "Đây là bài tập tự tạo. Nếu thiếu đề bài, hãy hỏi tôi cung cấp đề."
+      ? "Đây là bài học có ví dụ tự tạo. Dùng mục giáo trình mở bên dưới. Hỏi tôi nếu cần thêm đề bài hoặc nguồn."
       : "Dùng đúng sách, ấn bản và phần được nêu bên dưới. Nếu chưa truy xuất được đoạn gốc, hãy yêu cầu tôi chọn hoặc đính kèm nguồn trước.",
     session.gap ? "Bắt đầu bằng một câu hỏi nhắm vào điểm còn vướng." : "Bắt đầu bằng một tình huống mới để kiểm tra áp dụng.",
     "Chờ tôi tự trả lời. Khi tôi kẹt, đưa từng gợi ý một. Sau đó đối chiếu lập luận với đoạn nguồn và nêu vị trí để tôi kiểm tra.",
@@ -1284,14 +1322,21 @@ function assessTransfer(session, finish, practice) {
   });
   return form;
 }
-function evidence(source, visible) {
+function evidence(source, visible, lessonStep) {
   const practice = sourcePractice(source);
   const panel = practice
-    ? card("Ví dụ tự tạo", "Bài tập nhập môn HỌC 90")
+    ? card("Gia sư · Giải thích cơ chế", "Bài soạn HỌC 90 dựa trên mục giáo trình mở OpenStax")
     : card("Đoạn gốc", [source.book,source.edition,source.chapter,source.page].join(" · "));
   if (visible) {
-    panel.append(make("blockquote", source.passage));
-    if (practice) panel.append(sourceLink(practice.reference[0], openstax + practice.reference[1]));
+    if (practice) {
+      const sections = ["Bản chất", "Cơ chế và ví dụ", "Điều kiện áp dụng"];
+      const paragraphs = practice.practice.split("\n\n");
+      const limit = lessonStep ?? paragraphs.length;
+      for (const [index, paragraph] of paragraphs.slice(0, limit).entries()) {
+        panel.append(make("h3", sections[index], index ? "section-title" : ""), make("p", paragraph));
+      }
+      panel.append(sourceLink(practice.reference[0], openstax + practice.reference[1]));
+    } else panel.append(make("blockquote", source.passage));
   } else panel.append(make("p", "Phần giải thích sẽ hiện ở bước đối chiếu.", "muted"));
   if (visible && source.locator) {
     const {page, label, blocks, sha256, driveVerified} = source.locator;
@@ -1309,8 +1354,10 @@ function evidence(source, visible) {
   }
   return panel;
 }
-function tutorCard(source, session) {
-  const panel = card("Gợi ý bằng AI cục bộ", "Dùng model đã tải trong Ollama. Hãy kiểm tra gợi ý với trích dẫn hiện bên dưới.");
+function tutorCard(source, session, lesson = false) {
+  const panel = card("Gợi ý bằng AI cục bộ", lesson
+    ? "Dùng model đã tải trong Ollama. Gợi ý dựa trên bài soạn đang học, kèm câu trong bài để bạn kiểm tra."
+    : "Dùng model đã tải trong Ollama. Hãy kiểm tra gợi ý với trích dẫn hiện bên dưới.");
   const modelLabel = make("label", "Tên model Ollama");
   const model = document.createElement("input");
   model.placeholder = "Tên hiển thị trong ollama list";
@@ -1334,7 +1381,8 @@ function tutorCard(source, session) {
     feedback.textContent = "Đang hỏi model trên máy…";
     try {
       const result = await desktopRequest("/api/tutor", JSON.stringify({
-        model:state.tutorModel, question:question.value, passage:source.passage
+        model:state.tutorModel, question:question.value, passage:source.passage,
+        material:lesson ? "lesson" : "source"
       }), "application/json");
       feedback.replaceChildren(make("p", result.answer));
       if (result.quote) feedback.append(make("blockquote", result.quote));
@@ -1356,12 +1404,17 @@ function renderSession() {
   const quick = session.mode === "quick";
   const guided = roadmapTopics.find(topic => topic.id === session.guideId);
   const practice = sourcePractice(source);
+  const numericPractice = practice && ["units", "graphs", "concentration", "torque"].includes(practice.id);
+  const lessonStep = session.lessonStep ?? 0;
+  const lessonLength = practice?.practice.split("\n\n").length ?? 0;
   const analogy = inAnalogyStage(session);
   const quickReview = quick && session.priorId;
   const guidedRetest = session.externalNote
     ? {prompt:"Tạo một ví dụ mới nhắm vào điểm bạn ghi từ app khác. Dự đoán điều xảy ra và nêu điều kiện áp dụng."}
-    : quickReview && guided && !practice ? guidedReviewPrompt(session, guided) : null;
-  pageTitle(source.topic, source.chapter + (quick ? (quickReview ? " · Ôn 5 phút" : " · Học 45 phút") : ""));
+    : quickReview && guided && (!practice || guided.id === "torque") ? guidedReviewPrompt(session, guided)
+    : quickReview && practice?.review && (session.reviewVariant ?? 1) % 2 === 1
+      ? {prompt:practice.review[0], solution:practice.review[1]} : null;
+  pageTitle(source.topic, (practice ? "Gia sư nền tảng" : source.chapter) + (quick ? (quickReview ? " · Ôn 5 phút" : " · Học 45 phút") : ""));
   if (session.stage < steps.length) app.append(renderTimer(session));
   const stages = make("div", "", "stages");
   stages.setAttribute("aria-label", "Tiến độ buổi học");
@@ -1377,6 +1430,7 @@ function renderSession() {
   const work = make("div", "", "stack");
   if (session.stage === 0) {
     if (quick) {
+      if (guided) work.append(renderKnowledgeBlock(guided));
       if (guided?.id === "torque") work.append(torquePrerequisite(session));
       const panel = card("Định hướng", "Chọn đúng một câu hỏi bạn muốn giải thích được ở cuối buổi.");
       panel.append(answerForm("Câu hỏi của buổi học", session.goal || "",
@@ -1422,33 +1476,54 @@ function renderSession() {
     const guidance = session.route === "prerequisite"
       ? "Chọn điều kiện hoặc thuật ngữ bạn chưa hiểu và tìm câu giải thích trong đoạn gốc. Ghi lại phần còn thiếu để ôn ở lượt sau."
       : "Đối chiếu câu trả lời với đoạn gốc và dựng lại lời giải từ điều kiện ban đầu đến kết quả.";
-    const item = card(quick ? (practice ? "Đối chiếu ví dụ" : "Đối chiếu sách gốc") : session.route === "prerequisite" ? "Ôn kiến thức tiên quyết" : "Tự giải thích", guidance);
+    const item = card(quick ? (practice ? "Gia sư hướng dẫn" : "Đối chiếu sách gốc")
+      : session.route === "prerequisite" ? "Ôn kiến thức tiên quyết" : "Tự giải thích",
+      practice ? "So sánh dự đoán của bạn với từng bước trong phần giảng." : guidance);
     if (session.attempt) item.append(make("p", "Bạn đã trả lời · " + session.attempt));
     if (quick && session.analogy) {
       item.append(make("p", "Ví dụ · " + session.analogy.example),
         make("p", "Quan hệ chung · " + session.analogy.relation),
         make("p", "Giới hạn bạn dự đoán · " + session.analogy.limit));
     }
+    const ladder = practice?.hints ?? hints;
     const list = make("ol");
-    for (const hint of hints.slice(0,session.hint)) list.append(make("li", hint));
+    for (const hint of ladder.slice(0,session.hint)) list.append(make("li", hint));
     const actions = make("div", "", "actions");
-    if (session.hint < hints.length) actions.append(button("Gợi ý mức " + (session.hint + 1), () => {
+    if (session.hint < ladder.length) actions.append(button("Gợi ý mức " + (session.hint + 1), () => {
       session.hint += 1;
       persist();
       render();
       workFocus();
     }));
     item.append(list, actions);
-    if (quick) {
-      item.append(answerForm(practice ? "Ví dụ xác nhận điều gì? Bạn cần sửa điều gì?"
+    if (practice && lessonStep < lessonLength) {
+      actions.append(button(lessonStep ? "Xem bước giảng tiếp theo" : "Mở phần giảng", () => {
+        session.lessonStep = lessonStep + 1;
+        persist();
+        render();
+        app.querySelector("#current-lesson")?.focus({preventScroll:true});
+      }, true));
+    }
+    if (practice) {
+      work.append(item);
+      if (lessonStep) {
+        const lesson = evidence(source, true, lessonStep);
+        lesson.id = "current-lesson";
+        lesson.tabIndex = -1;
+        work.append(lesson);
+      }
+    }
+    if (quick && (!practice || lessonStep >= lessonLength)) {
+      const reflection = practice ? card("Tự giải thích lại") : item;
+      reflection.append(answerForm(practice ? "Phần giảng xác nhận điều gì? Bạn cần sửa điều gì?"
         : "Đoạn gốc xác nhận điều gì? Bạn cần sửa hoặc kiểm tra thêm điều gì?",
         session.sourceCheck || "", value => { session.sourceCheck = value; persist(); },
         "Lưu đối chiếu và kiểm tra chuyển giao", value => {
           session.sourceCheck = value;
           moveTo(session, 3);
         }));
-      work.append(item);
-    } else {
+      work.append(reflection);
+    } else if (!quick) {
       actions.append(button("Làm câu kiểm tra lại", () => moveTo(session, 3), true));
       if (!session.route) {
         const needsFoundation = session.blocked || session.priorGap;
@@ -1484,7 +1559,7 @@ function renderSession() {
     if (comparison) item.append(make("p", "So với “" + comparison.topic
       + "”, điều kiện nào giúp bạn phân biệt khi nào áp dụng mỗi cách giải thích?"));
     if (!session.retest && !session.retestBlocked) {
-      const fields = practice ? practiceTransferFields : transferFields;
+      const fields = numericPractice ? practiceTransferFields : transferFields;
       if (quick) item.append(shortAnswers(fields, session.transferDraft, "Lưu và tự đối chiếu",
         (key, value) => { (session.transferDraft ??= {})[key] = value; persist(); }, answers => {
           session.reviewFocus = guidedRetest?.focus;
@@ -1542,7 +1617,7 @@ function renderSession() {
           session.result = "self-reported";
           moveTo(session, steps.length);
         }
-        if (quick) item.append(assessTransfer(session, finish, practice));
+        if (quick) item.append(assessTransfer(session, finish, numericPractice));
         else item.append(button("Tự đánh giá đã giải thích được", finish));
       }
     }
@@ -1572,9 +1647,19 @@ function renderSession() {
   }
   const readings = make("div", "", "stack");
   const retestDone = Boolean(session.retest || session.retestBlocked);
-  readings.append(evidence(source, (session.stage === 2 && !analogy) || retestDone));
+  const teaching = session.stage === 2 && !analogy;
+  if (teaching && practice && lessonStep) {
+    if (guided) readings.append(renderKnowledgeBlock(guided));
+    if (lessonStep >= lessonLength) {
+      const ai = document.createElement("details");
+      ai.append(make("summary", "Hỏi thêm bằng Ollama"), tutorCard({...source, passage:practice.practice}, session, true));
+      readings.append(ai);
+    }
+  } else {
+    readings.append(evidence(source, (teaching && !practice) || retestDone));
+  }
   if (comparison && retestDone) readings.append(evidence(comparison, true));
-  if (session.stage === 2 && !analogy && (quick || session.route) && source.locator) readings.append(tutorCard(source, session));
+  if (teaching && (quick || session.route) && source.locator) readings.append(tutorCard(source, session));
   layout.append(work, readings);
   app.append(layout);
 }

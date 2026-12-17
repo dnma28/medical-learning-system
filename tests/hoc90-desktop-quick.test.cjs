@@ -211,3 +211,26 @@ test("a note from an external app starts a check without marking the learner as 
       && !roadmapChecked(state.sessions).has("torque");
   `), true);
 });
+
+test("every foundation topic has a complete lesson and a section-level source", () => {
+  const run = setup();
+  assert.equal(run(`
+    roadmapTopics.length === 8 && roadmapTopics.every(topic =>
+      topic.practice.split("\\n\\n").length === 3 && topic.hints.length === 4
+      && topic.transfer && topic.solution && topic.reference[1].includes("/pages/"));
+  `), true);
+});
+
+test("a motor block assembles prerequisites once in order and keeps checks separate", () => {
+  const run = setup();
+  assert.equal(run(`
+    const motor = roadmapTopics.find(topic => topic.id === "motor");
+    const block = knowledgeBlock(motor, new Set(["units"]));
+    block.prerequisites.map(entry => entry.topic.id).join(",");
+  `), "anatomy,units,torque,graphs,homeostasis");
+  assert.equal(run(`block.prerequisites.filter(entry => entry.checked).map(entry => entry.topic.id).join(",");`), "units");
+  assert.equal(run(`
+    const concentration = roadmapTopics.find(topic => topic.id === "concentration");
+    knowledgeBlock(concentration, new Set()).leadsTo.map(topic => topic.id).join(",");
+  `), "membrane");
+});

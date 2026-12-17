@@ -8,16 +8,16 @@
 
 Bản ZIP dùng cho phát triển có `HOC90-Windows.cmd`. Cách chạy đó cần Python 3.11 và Internet khi cài phụ thuộc lần đầu.
 
-## Bắt đầu học theo lộ trình
+## Học ngay từ cây tri thức
 
-- Mở **Buổi học** và xem **Gợi ý học tiếp**. Lần đầu, chọn **Bắt đầu bài nhập môn** để học đại lượng, đơn vị và tỉ lệ với bài tập có sẵn.
-- Mục **Lộ trình** có tám bài. Bạn đi từ đơn vị, đồ thị và nồng độ đến giải phẫu, màng tế bào, nội môi, mômen lực và điều khiển vận động.
-- Hai bài đầu có ví dụ tự tạo. Với các bài sau, chọn đoạn sách đã lưu hoặc thêm đoạn từ PDF bạn đang học. Mỗi bài có câu hỏi mở đầu và mục tham khảo để bạn tìm đúng nội dung.
-- Gợi ý ưu tiên buổi đang dở và lượt ôn đã đến hạn. Khi bạn còn vướng ở bài đang học, app cho làm lại lượt ôn. Mốc **Đã tự kiểm tra** ghi nhận kết quả bạn xác nhận ở cuối buổi.
+- Chọn **Cây tri thức** ở thanh trên hoặc vào từ **Thư viện**. Tám bài có sẵn nối Toán, Vật lý và Hóa học với cơ thể người và vận động.
+- Chọn **Học với gia sư**. App ghép khối của buổi từ bài hiện tại, kiến thức hỗ trợ và các bài nối tiếp. Bạn có thể mở từng ý nền để xem lại.
+- Tự trả lời, thử gợi ý theo mức rồi bấm **Mở phần giảng**. Gia sư mở lần lượt bản chất, ví dụ và điều kiện áp dụng. Tự giải thích lại trước khi làm câu chuyển giao.
+- Các bài soạn nền kèm liên kết đến đúng mục giáo trình mở OpenStax. Chọn **Dùng sách của mình** ở các bài hỗ trợ nhập nguồn nếu muốn đối chiếu giáo trình riêng. Tính năng **Hỏi thêm bằng Ollama** xuất hiện sau phần giảng nếu bạn muốn dùng model đã cài cục bộ.
 
 ## Bắt đầu, tìm nguồn và sửa lỗ hổng
 
-- **Bắt đầu buổi học** mở bài đề xuất, checkpoint hoặc lượt ôn. Vào **Lộ trình → Lực, cánh tay đòn và mômen** để thử kiểm tra kiến thức nền và mô hình lực 2D.
+- **Bắt đầu buổi học** mở bài đề xuất, checkpoint hoặc lượt ôn. Vào **Cây tri thức → Lực, cánh tay đòn và mômen** để thử kiểm tra kiến thức nền và mô hình lực 2D.
 - Để tìm nguồn, chọn PDF hoặc nhập link PDF Drive đã có quyền đọc. Bấm **Tìm trong PDF** để dò từ khóa trong tối đa 120 trang. Các trang được xếp theo cụm từ trùng khớp. Chọn trang, xem bản gốc, chọn đoạn muốn giữ và xác nhận trước khi mở bài. PDF ảnh có thể cần chuẩn bị lớp văn bản trước.
 - Khi ghi lỗ hổng, chọn điểm muốn kiểm tra ở lượt sau. Bài mômen dùng các tình huống khác nhau để kiểm tra trục quay, cánh tay đòn, độ lớn lực hoặc điều kiện áp dụng. Kết quả tự kiểm tra và lịch ôn được giữ theo chủ đề của lộ trình.
 - Gói Windows có thể học và tìm trong PDF cục bộ. Đọc Drive trực tiếp cần quyền đọc tài liệu thông qua cấu hình Drive của dự án.
