@@ -4,9 +4,16 @@
 
 1. Giải nén bản **HOC90-App-Windows-x64.zip** trên Windows 10 hoặc 11, 64-bit.
 2. Bấm đúp **HOC90.exe**. Lần đầu, ứng dụng tự giải nén Python và các thành phần đi kèm vào thư mục dữ liệu người dùng.
-3. HỌC 90 mở trong cửa sổ riêng của Edge hoặc Chrome nếu có. Nếu trình chạy báo lỗi, mở `%LOCALAPPDATA%\HOC90\launcher.log` để lấy nhật ký. Nếu bản cũ vẫn chạy, đóng cửa sổ lệnh cũ rồi mở lại `HOC90.exe`.
+3. HỌC 90 mở trong cửa sổ riêng của Edge hoặc Chrome nếu có. Nếu trình chạy báo lỗi, mở `%LOCALAPPDATA%\HOC90\launcher.log` để lấy nhật ký. Nếu app báo bản cũ vẫn chạy, khởi động lại Windows rồi mở `HOC90.exe` trong thư mục vừa giải nén.
 
 Bản ZIP dùng cho phát triển có `HOC90-Windows.cmd`. Cách chạy đó cần Python 3.11 và Internet khi cài phụ thuộc lần đầu.
+
+## Bắt đầu học theo lộ trình
+
+- Mở **Buổi học** và xem **Gợi ý học tiếp**. Lần đầu, chọn **Bắt đầu bài nhập môn** để học đại lượng, đơn vị và tỉ lệ với bài tập có sẵn.
+- Mục **Lộ trình** có tám bài. Bạn đi từ đơn vị, đồ thị và nồng độ đến giải phẫu, màng tế bào, nội môi, mômen lực và điều khiển vận động.
+- Hai bài đầu có ví dụ tự tạo. Với các bài sau, chọn đoạn sách đã lưu hoặc thêm đoạn từ PDF bạn đang học. Mỗi bài có câu hỏi mở đầu và mục tham khảo để bạn tìm đúng nội dung.
+- Gợi ý ưu tiên buổi đang dở và lượt ôn đã đến hạn. Khi bạn còn vướng ở bài đang học, app cho làm lại lượt ôn. Mốc **Đã tự kiểm tra** ghi nhận kết quả bạn xác nhận ở cuối buổi.
 
 ## Học từ giáo trình
 

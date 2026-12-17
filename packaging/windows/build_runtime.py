@@ -48,7 +48,7 @@ def main():
         for name in pinned:
             add_archive(target, args.wheels / name, "packages/")
         for path in sorted(source.rglob("*")):
-            if path.is_file() and path.suffix in {".py", ".html"}:
+            if path.is_file() and path.suffix in {".py", ".html", ".js"}:
                 name = (Path("app") / path.relative_to(source.parent)).as_posix()
                 target.write(path, name)
 

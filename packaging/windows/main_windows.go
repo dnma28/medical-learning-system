@@ -21,7 +21,7 @@ import (
 //go:embed runtime.zip
 var runtimeZIP []byte
 
-const appVersion = "windows-app-1"
+const appVersion = "windows-app-2"
 const appURL = "http://127.0.0.1:8765"
 const noConsole = 0x08000000
 
@@ -131,8 +131,17 @@ func verifyRuntime(url, folder string, log io.Writer) error {
 	}
 	defer reply.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(reply.Body, 256*1024))
-	if err != nil || reply.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Học 45 phút")) {
+	if err != nil || reply.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Gợi ý học tiếp")) {
 		return errors.New("the packaged interface did not load")
+	}
+	script, err := localHTTP.Get(url + "/roadmap.js")
+	if err != nil {
+		return err
+	}
+	defer script.Body.Close()
+	body, err = io.ReadAll(io.LimitReader(script.Body, 64*1024))
+	if err != nil || script.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Đại lượng, đơn vị và tỉ lệ")) {
+		return errors.New("the packaged roadmap did not load")
 	}
 	python := exec.Command(filepath.Join(folder, "python.exe"), "-c",
 		"from io import BytesIO; from pypdf import PdfReader, PdfWriter; from googleapiclient.discovery import build; w=PdfWriter(); w.add_blank_page(width=100,height=100); f=BytesIO(); w.write(f); assert len(PdfReader(f).pages)==1")

@@ -51,7 +51,7 @@ mls-hoc90-desktop = "medical_learning_system.desktop.server:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"medical_learning_system.desktop" = ["index.html"]
+"medical_learning_system.desktop" = ["index.html", "roadmap.js"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

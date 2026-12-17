@@ -6,6 +6,8 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync(path.join(__dirname,
   "../src/medical_learning_system/desktop/index.html"), "utf8");
+const roadmapScript = fs.readFileSync(path.join(__dirname,
+  "../src/medical_learning_system/desktop/roadmap.js"), "utf8");
 const script = html.match(/<script>([\s\S]+)<\/script>/)[1];
 const eventBinding = script.lastIndexOf('for (const tab of document.querySelectorAll("nav button"))');
 
@@ -15,6 +17,7 @@ function setup() {
     localStorage: {getItem: () => null, setItem: () => {}},
     crypto: require("node:crypto").webcrypto,
   });
+  vm.runInContext(roadmapScript, context);
   vm.runInContext(script.slice(0, eventBinding), context);
   return code => vm.runInContext(code, context);
 }
@@ -74,4 +77,50 @@ test("quick review preserves the day-one due date when early and schedules day s
     scheduleReview(completed, onTime.dueAt);
     completed.reviewLevel === 2 && completed.dueAt === undefined;
   `), true);
+});
+
+
+test("home prioritizes an unfinished checkpoint, then a due gap, then an upcoming lesson", () => {
+  const run = setup();
+  assert.equal(run(`
+    const now = 1000;
+    const normal = {id:"review", sourceId:"a", stage:4, result:"self-reported", dueAt:900};
+    const gap = {id:"gap", sourceId:"b", stage:4, result:"gap", dueAt:950};
+    const open = {id:"draft", sourceId:"c", stage:2};
+    state.sessions = [normal, gap, open];
+    recommendNext(state, now).session.id;
+  `), "draft");
+  assert.equal(run(`state.sessions.pop(); recommendNext(state, now).session.id;`), "gap");
+  assert.equal(run(`
+    gap.dueAt = 1100;
+    recommendNext(state, now).session.id;
+  `), "review");
+  assert.equal(run(`
+    state.sessions.push({...normal, id:"new", dueAt:1200});
+    recommendNext(state, now).topic.id;
+  `), "units");
+});
+
+test("a guided review preserves its topic and advances only on an explicit self-check", () => {
+  const run = setup();
+  assert.equal(run(`
+    const source = {id:"starter-units"};
+    const first = createSession(source, null, "quick");
+    first.guideId = "units";
+    first.stage = 4;
+    first.result = "gap";
+    first.dueAt = 1000;
+    recommendNext(state, 900).kind;
+  `), "practice");
+  assert.equal(run(`roadmapChecked(state.sessions).has("units");`), false);
+  assert.equal(run(`
+    const review = createSession(source, first);
+    review.guideId;
+  `), "units");
+  assert.equal(run(`
+    review.stage = 4;
+    review.dueAt = 1500;
+    review.result = "self-reported";
+    recommendNext(state, 1200).topic.id;
+  `), "graphs");
 });

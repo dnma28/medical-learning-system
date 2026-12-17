@@ -23,7 +23,7 @@ from medical_learning_system.hoc90.source_context import SourceContextUnavailabl
 MAX_PDF = 200 * 1024 * 1024
 INDEX = Path(__file__).with_name("index.html")
 PDF_HASH = r"[a-f0-9]{64}"
-DESKTOP_RELEASE = "windows-app-1"
+DESKTOP_RELEASE = "windows-app-2"
 
 
 def data_directory():
@@ -166,6 +166,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/":
             self.send_body(200, "text/html; charset=utf-8", INDEX.read_bytes())
+            return
+        if path == "/roadmap.js":
+            self.send_body(200, "text/javascript; charset=utf-8", INDEX.with_name("roadmap.js").read_bytes())
             return
         if path == "/health":
             self.json_body(200, {"app": "HOC90 Desktop", "release": DESKTOP_RELEASE})
