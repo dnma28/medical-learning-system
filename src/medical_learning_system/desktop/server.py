@@ -23,6 +23,7 @@ from medical_learning_system.hoc90.source_context import SourceContextUnavailabl
 MAX_PDF = 200 * 1024 * 1024
 INDEX = Path(__file__).with_name("index.html")
 PDF_HASH = r"[a-f0-9]{64}"
+DESKTOP_RELEASE = "windows-app-1"
 
 
 def data_directory():
@@ -33,8 +34,13 @@ def data_directory():
     return Path.home() / ".local" / "share" / "hoc90"
 
 
-def extract_pdf(pdf, cache, first, last):
-    result = read_pdf_window(pdf, first, last)
+def extract_pdf(pdf, cache, first, last, *, portable=False):
+    reader = read_pdf_window
+    if portable:
+        from medical_learning_system.desktop.portable_pdf import read_window
+
+        reader = read_window
+    result = reader(pdf, first, last)
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / f"{result['sha256']}.pdf"
     if not target.exists():
@@ -100,6 +106,7 @@ class DesktopServer(ThreadingHTTPServer):
 
     def __init__(self, port, data):
         self.data = data
+        self.portable_pdf = os.environ.get("HOC90_PORTABLE_PDF") == "1"
         super().__init__(("127.0.0.1", port), Handler)
         self.authority = f"127.0.0.1:{self.server_port}"
 
@@ -161,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(200, "text/html; charset=utf-8", INDEX.read_bytes())
             return
         if path == "/health":
-            self.json_body(200, {"app": "HOC90 Desktop"})
+            self.json_body(200, {"app": "HOC90 Desktop", "release": DESKTOP_RELEASE})
             return
         page = re.fullmatch(rf"/api/page/({PDF_HASH})/([1-9][0-9]{{0,5}})", path)
         if page and self.headers.get("Sec-Fetch-Site") in (None, "none", "same-origin"):
@@ -170,9 +177,20 @@ class Handler(BaseHTTPRequestHandler):
         self.json_body(404, {"error": "Không tìm thấy."})
 
     def render_page(self, fingerprint, page):
+        path = self.server.data / "sources" / f"{fingerprint}.pdf"
+        if self.server.portable_pdf:
+            from pypdf.errors import PdfReadError
+
+            from medical_learning_system.desktop.portable_pdf import preview_page
+
+            try:
+                self.send_body(200, "application/pdf", preview_page(path, page))
+            except (OSError, ValueError, PdfReadError, IndexError):
+                self.json_body(404, {"error": "Không mở được trang PDF trên máy này."})
+            return
+
         import fitz
 
-        path = self.server.data / "sources" / f"{fingerprint}.pdf"
         try:
             with fitz.open(path) as document:
                 sheet = document[page - 1]
@@ -234,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
                 folder = Path(stack.enter_context(TemporaryDirectory()))
                 pdf = self.receive_pdf(folder / "upload.pdf")
             cache = self.server.data / "sources"
-            return extract_pdf(pdf, cache, first, last)
+            return extract_pdf(pdf, cache, first, last, portable=self.server.portable_pdf)
 
 
 def main():

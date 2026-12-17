@@ -1,6 +1,7 @@
 import hashlib
 import json
 from contextlib import contextmanager
+from io import BytesIO
 from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -68,6 +69,26 @@ def test_missing_native_text_and_cross_origin_are_rejected(local_app, textbook):
         assert response.code == 403
 
 
+def test_portable_reader_keeps_original_page_and_serves_one_page(local_app, textbook):
+    from pypdf import PdfReader
+
+    local_app.portable_pdf = True
+    original = textbook.read_bytes()
+    with post(local_app, "/api/pdf?first=2", original) as response:
+        source = json.load(response)
+    [evidence] = source["evidence"]
+    assert source["sha256"] == hashlib.sha256(original).hexdigest()
+    assert evidence["pdf_page"] == 2
+    assert evidence["parser"] == "pypdf"
+    assert evidence["text"] == "Verified test passage on the second page."
+    page_url = f"{local_app.url}/api/page/{source['sha256']}/2"
+    with urlopen(page_url, timeout=12) as response:
+        assert response.headers.get_content_type() == "application/pdf"
+        preview = PdfReader(BytesIO(response.read()))
+    assert len(preview.pages) == 1
+    assert preview.pages[0].extract_text().strip() == evidence["text"]
+
+
 def test_drive_passes_exact_id_to_existing_fetcher(local_app, textbook, monkeypatch):
     class Fetcher:
         def __init__(self, service):
@@ -85,8 +106,6 @@ def test_drive_passes_exact_id_to_existing_fetcher(local_app, textbook, monkeypa
 
 
 def test_ollama_rejects_unverifiable_quote(monkeypatch):
-    from io import BytesIO
-
     def ollama(request, timeout):
         if isinstance(request, str):
             return BytesIO(b'{"models":[{"name":"test:latest"}]}')

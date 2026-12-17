@@ -586,7 +586,7 @@ function renderSourceForm() {
         passage.readOnly = true;
         locator = {sha256:extracted.sha256, page, label:pageBlocks[0]?.page_label,
           blocks, driveVerified:Boolean(extracted.drive_id)};
-        preview.replaceChildren(pageImageLink(locator));
+        preview.replaceChildren(pagePreviewLink(locator));
         form.elements.checked.checked = false;
       }
       select.addEventListener("change", choosePage);
@@ -624,8 +624,8 @@ function renderSourceForm() {
   return node;
 }
 
-function pageImageLink(locator) {
-  const link = sourceLink("Xem ảnh trang PDF " + locator.page, "/api/page/" + locator.sha256 + "/" + locator.page);
+function pagePreviewLink(locator) {
+  const link = sourceLink("Xem trang PDF " + locator.page, "/api/page/" + locator.sha256 + "/" + locator.page);
   link.className = "button";
   return link;
 }
@@ -881,7 +881,7 @@ function evidence(source, visible) {
     const {page, label, blocks, sha256, driveVerified} = source.locator;
     const locator = "Trang PDF " + page + (label ? " · Nhãn PDF " + label : "")
       + " · Khối " + blocks.join(", ") + (driveVerified ? " · Nguồn lấy trực tiếp từ Drive" : "");
-    panel.append(make("p", locator, "muted"), pageImageLink(source.locator));
+    panel.append(make("p", locator, "muted"), pagePreviewLink(source.locator));
     const details = document.createElement("details");
     details.append(make("summary", "Dấu vân tay của file"), make("p", sha256));
     panel.append(details);

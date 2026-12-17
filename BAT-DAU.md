@@ -2,9 +2,11 @@
 
 ## Mở phần mềm
 
-1. Giải nén ZIP hoàn toàn. Mở thư mục vừa giải nén.
-2. Bấm đúp **HOC90-Windows.cmd**. Lần đầu cần Python 3.11 và Internet để tự thiết lập môi trường. Các lần học từ PDF đã tải có thể chạy ngoại tuyến.
-3. Trình duyệt sẽ mở HỌC 90. Nếu tab chưa mở, truy cập http://127.0.0.1:8765. Giữ cửa sổ chạy HỌC 90 trong khi học. Bạn có thể đóng nó sau khi thoát buổi học hoặc tạm dừng đồng hồ.
+1. Giải nén bản **HOC90-App-Windows-x64.zip** trên Windows 10 hoặc 11, 64-bit.
+2. Bấm đúp **HOC90.exe**. Lần đầu, ứng dụng tự giải nén Python và các thành phần đi kèm vào thư mục dữ liệu người dùng.
+3. HỌC 90 mở trong cửa sổ riêng của Edge hoặc Chrome nếu có. Nếu trình chạy báo lỗi, mở `%LOCALAPPDATA%\HOC90\launcher.log` để lấy nhật ký. Nếu bản cũ vẫn chạy, đóng cửa sổ lệnh cũ rồi mở lại `HOC90.exe`.
+
+Bản ZIP dùng cho phát triển có `HOC90-Windows.cmd`. Cách chạy đó cần Python 3.11 và Internet khi cài phụ thuộc lần đầu.
 
 ## Học từ giáo trình
 
@@ -19,7 +21,7 @@ Trong **Thư viện**, chọn **Học 45 phút** ở chủ đề bạn muốn h�
 
 Ở cuối buổi, giải thích cơ chế, nêu điều kiện áp dụng và ngoại lệ, rồi dự đoán điều xảy ra khi đổi một điều kiện trong tình huống mới. Sau khi đối chiếu, tự đánh giá cả ba tiêu chí hoặc ghi điểm còn vướng. Ứng dụng hiện thời gian đã học nếu bạn dùng đồng hồ. Lượt ôn 5 phút đầu được hẹn sau 24 giờ; khi đạt ở lượt đến hạn, lượt kế tiếp nhắm mốc ngày 7 tính từ buổi đầu. Nếu còn vướng, ứng dụng hẹn ôn lại vào hôm sau.
 
-Khi nâng cấp, đóng cửa sổ HỌC 90 đã mở từ bản cũ rồi chạy file `HOC90-Windows.cmd` trong thư mục mới. Dùng cùng trình duyệt và địa chỉ cũ để tiếp tục checkpoint.
+Checkpoint gắn với hồ sơ trình duyệt và địa chỉ `http://127.0.0.1:8765`. Khi mở bằng hồ sơ khác, dùng tệp JSON trong mục **Sao lưu** để chuyển dữ liệu.
 
 ## Tùy chọn và lưu dữ liệu
 
