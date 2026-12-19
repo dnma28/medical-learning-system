@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+import yaml
+
 _SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_pr_handoff.py"
 _spec = importlib.util.spec_from_file_location("check_pr_handoff", _SCRIPT)
 module = importlib.util.module_from_spec(_spec)
@@ -149,3 +151,22 @@ def test_model_review_requires_real_comment_exact_head_and_distinct_session():
     assert any("superseded" in error for error in check([review, later_blocked]))
     later_pass = {**review, "id": 45, "submitted_at": "2026-09-29T00:03:00Z"}
     assert any("superseded" in error for error in check([review, later_pass]))
+
+
+def test_handoff_uses_read_only_pull_request_and_base_validator():
+    path = _SCRIPT.parents[1] / ".github/workflows/pr-handoff.yml"
+    workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    assert set(workflow["on"]) == {"pull_request"}
+    assert set(workflow["on"]["pull_request"]["types"]) == {
+        "opened", "reopened", "synchronize", "edited", "ready_for_review",
+    }
+    job = workflow["jobs"]["handoff"]
+    assert job.get("permissions", workflow["permissions"]) == {
+        "contents": "read",
+        "pull-requests": "read",
+    }
+    checkout = job["steps"][0]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert checkout["with"]["persist-credentials"] == "false"
+    assert job["steps"][-1]["run"] == "python scripts/check_pr_handoff.py"
