@@ -247,3 +247,91 @@ def test_private_event_keeps_the_original_prompt_and_review_context():
     assert event["reasoning"] == "Private first attempt"
     assert event["next_probe"] == "check dimensions"
     assert event["result"] == "assisted" and "question" not in saved.summary(NEXT.date())
+
+
+def test_retained_feedback_cannot_be_rewritten_even_at_a_new_revision():
+    s = ask()
+    done = s.record(START, response(s))
+    raw = done.snapshot()
+    raw["events"][0].update(kind="choice", result="recognition")
+    raw["pending"] = dict(
+        s.pending.model_dump(), stage="feedback", solution_seen=True, selection="original"
+    )
+    raw["status"] = "PAUSED"
+    feedback = load_snapshot(json.dumps(raw))
+    for patch in ({"pending_question": "changed"}, {"selection": "changed"}, {"draft": "new"}):
+        with pytest.raises(ValueError, match="feedback changed"):
+            feedback.change(NEXT, pending={**raw["pending"], **patch})
+    closed = feedback.finish_feedback(NEXT)
+    closed.check_against(feedback)
+    assert closed.pending is None and closed.events == feedback.events
+
+
+def test_answered_attempt_must_bind_to_the_previous_prompt_hint_and_draft():
+    s = ask().hint(START, "clue")
+    s = s.change(START, pending={**s.snapshot()["pending"], "draft": "draft before submit"})
+    done = s.record(NEXT, response(s))
+    event = done.snapshot()["events"][0]
+    assert event["pending_draft"] == "draft before submit"
+    assert event["reasoning"] == "Private first attempt"
+    for patch in (
+        {"question": "other prompt"},
+        {"hints_given": ["different clue"]},
+        {"hints_given": None},
+        {"pending_draft": "lost draft"},
+        {"reasoning": None},
+    ):
+        altered = load_snapshot(json.dumps({**done.snapshot(), "events": [{**event, **patch}]}))
+        with pytest.raises(ValueError, match="recorded question"):
+            altered.check_against(s)
+    # The first submitted reasoning is immutable after it enters event history.
+    altered = load_snapshot(
+        json.dumps(
+            {
+                **done.snapshot(),
+                "revision": done.revision + 1,
+                "events": [{**event, "reasoning": "rewritten answer"}],
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="event history diverged"):
+        altered.check_against(done)
+
+
+@pytest.mark.parametrize("marker", [None, False])
+def test_prior_free_event_must_explicitly_verify_source_for_delayed_credit(marker):
+    s = ask()
+    raw = s.record(START, response(s)).snapshot()
+    if marker is None:
+        raw["events"][0].pop("source_verified")
+    else:
+        raw["events"][0]["source_verified"] = marker
+    raw["events"][0]["streak"] = 4
+    imported = load_snapshot(json.dumps(raw))
+    later = imported.ask(NEXT, "Y19", "different question")
+    event = later.record(NEXT, response(later, same_concept=True)).events[-1]
+    assert not event.delayed and event.streak == 1 and event.level is None
+
+
+def test_workbook_bank_question_requires_workbook_feedback():
+    raw = ask().snapshot()
+    raw["pending"]["question_id"] = "Y19-R1"
+    s = load_snapshot(json.dumps(raw))
+    with pytest.raises(ValueError, match="workbook"):
+        s.record(START, response(s))
+    # A legacy choice event can be checked against an ask snapshot only if
+    # the intermediate original feedback context is present.
+    regular = ask()
+    scored = regular.record(START, response(regular)).snapshot()
+    scored["events"][0].update(
+        kind="choice", result="recognition", question_id="Y19-R1", id=s.pending.attempt_id
+    )
+    scored.update(session_id=s.session_id, revision=s.revision + 1)
+    scored["pending"] = dict(s.pending.model_dump(), stage="feedback", solution_seen=True)
+    scored["status"] = "FEEDBACK"
+    feedback = load_snapshot(json.dumps(scored))
+    feedback.check_against(s)
+    closed = feedback.finish_feedback(NEXT)
+    closed.check_against(feedback)
+    with pytest.raises(ValueError, match="intermediate workbook feedback"):
+        closed.check_against(s)

@@ -60,6 +60,11 @@ class Event(_Record):
     error_open: bool
     streak: int = Field(ge=0, le=5)
     source_ref: list[str] | str | None = None
+    source_verified: bool | None = None
+    question: str | None = None
+    hints_given: list[str] | None = None
+    pending_draft: str | None = None
+    reasoning: str | None = None
     level: int | None = Field(default=None, ge=0, le=7)
 
     @field_validator("date", "due")
@@ -156,9 +161,16 @@ class Handoff(_Record):
         by_id = {p.attempt_id: p for p in active}
         recorded = {e.id: e for e in self.events}
         for p in previous.stack + ([previous.pending] if previous.pending else []):
-            if p.stage != "ask":
+            active_item = by_id.get(p.attempt_id)
+            if p.stage == "feedback":
+                # Finishing feedback may remove the item, but a retained item
+                # must still carry the exact previously reviewed selection.
+                if active_item and active_item.model_dump(exclude_unset=True) != p.model_dump(
+                    exclude_unset=True
+                ):
+                    raise ValueError("workbook feedback changed")
                 continue
-            new = by_id.get(p.attempt_id) or recorded.get(p.attempt_id)
+            new = active_item or recorded.get(p.attempt_id)
             if not new or (new.lesson_id, new.question_id) != (p.lesson_id, p.question_id):
                 raise ValueError("unanswered attempt disappeared or changed identity")
             if isinstance(new, Pending) and (
@@ -166,6 +178,29 @@ class Handoff(_Record):
                 or new.hints_given[: p.hint_level] != p.hints_given
             ):
                 raise ValueError("question or hint history changed")
+            if isinstance(new, Event):
+                if new.kind == "choice":
+                    # The workbook choice event omits the original prompt and
+                    # hints. Verify its intermediate feedback snapshot first.
+                    raise ValueError("intermediate workbook feedback required")
+                if (
+                    new.question != p.pending_question
+                    or new.hints_given is None
+                    or len(new.hints_given) != new.hint_level
+                    or new.hints_given[: p.hint_level] != p.hints_given
+                    or new.pending_draft != p.draft
+                    or not new.reasoning
+                    or not new.reasoning.strip()
+                ):
+                    raise ValueError("recorded question, draft or hints changed")
+            if isinstance(new, Pending) and new.stage == "feedback":
+                choice = recorded[p.attempt_id]
+                if (
+                    choice.hint_level < p.hint_level
+                    or (p.solution_seen and not choice.solution_seen)
+                    or (p.source_seen_by_learner and not choice.source_seen_by_learner)
+                ):
+                    raise ValueError("choice event lost assistance history")
             if (
                 new.hint_level < p.hint_level
                 or (p.solution_seen and not new.solution_seen)
@@ -230,8 +265,7 @@ class Handoff(_Record):
         attempt = uuid4().hex
         # Stable across attempts, including case/whitespace changes. A reviewer
         # still has to judge whether a paraphrase actually tests a new variant.
-        normalized = " ".join(unicodedata.normalize("NFKC", question).casefold().split())
-        qid = f"{lesson}-G-{sha256(normalized.encode()).hexdigest()[:20]}"
+        qid = _gpt_question_id(lesson, question)
         pending = {
             "lesson_id": lesson,
             "question_id": qid,
@@ -268,9 +302,12 @@ class Handoff(_Record):
         p = self.pending
         if not p or p.stage != "ask" or assessment.attempt_id != p.attempt_id:
             raise ValueError("no matching open attempt")
+        if p.question_id != _gpt_question_id(p.lesson_id, p.pending_question):
+            raise ValueError("use the workbook to answer a bank question")
         day = _day(now)
         history = [e for e in self.events if e.lesson_id == p.lesson_id]
         prior = history[-1] if history else None
+        prior_verified = bool(prior and prior.source_ref and prior.source_verified is True)
         seen = p.solution_seen or assessment.solution_seen
         opened = p.source_seen_by_learner or assessment.source_seen_by_learner
         aided = seen or opened or p.hint_level > 0
@@ -294,8 +331,7 @@ class Handoff(_Record):
             and prior.date < day.isoformat()
             and prior.result != "unverified"
             and prior.kind == "free"
-            and prior.source_ref
-            and prior.model_extra.get("source_verified", True)
+            and prior_verified
         )
         streak = 0
         if result == "explain":
@@ -303,6 +339,7 @@ class Handoff(_Record):
             if (
                 assessment.same_concept
                 and prior
+                and prior_verified
                 and prior.kind == "free"
                 and prior.result == "explain"
             ):
@@ -319,6 +356,7 @@ class Handoff(_Record):
             "recorded_at": now.isoformat(),
             "question": p.pending_question,
             "hints_given": p.hints_given,
+            "pending_draft": p.draft,
             "next_probe": assessment.next_probe,
             "source_verified": bool(assessment.source_verified and assessment.source_ref),
             "same_concept": assessment.same_concept,
@@ -394,6 +432,11 @@ class Assessment(BaseModel):
 
 def _instant(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _gpt_question_id(lesson: str, question: str) -> str:
+    normalized = " ".join(unicodedata.normalize("NFKC", question).casefold().split())
+    return f"{lesson}-G-{sha256(normalized.encode()).hexdigest()[:20]}"
 
 
 def _day(now: datetime) -> date:
