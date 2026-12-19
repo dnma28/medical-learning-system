@@ -2,6 +2,12 @@
 
 Source-grounded, adaptive medical learning backend for the **Học nền tảng y học** project.
 
+## Học trong chat
+
+[Thử một buổi Y19 và chuyển phiếu H90/2](docs/HOC90_CHAT_PILOT_VI.md) · [Rà soát hệ thống và tiêu chí nghiệm thu](docs/HOC90_PROJECT_AUDIT.md)
+
+The optional private handoff CLI works with H90/2 release 2.1. It requires no database, does not sync, and leaves the approved backend curriculum and mastery untouched. Keep all personal snapshots outside Git.
+
 ## Current version: v0.10.1
 
 v0.10.1 makes HỌC90 source-aware on top of the v0.10 Book Registry and logical-book Source Map layer:

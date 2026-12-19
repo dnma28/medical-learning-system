@@ -1,5 +1,9 @@
 # Roadmap
 
+## Chat pilot and acceptance status
+
+See the [evidence review](HOC90_PROJECT_AUDIT.md) and [Vietnamese pilot](HOC90_CHAT_PILOT_VI.md). Track the implementation, CI results, current production readback and actual learner outcomes separately. The release labels below describe engineering milestones. A past deployment or a simulated test cannot establish present readiness or delayed retention.
+
 ## Completed foundations
 
 ### v0.1–v0.8.x — source, retrieval, evidence, and KG foundation
@@ -15,7 +19,7 @@
 - Relation-to-claim support and append-only claim/relation audit ledgers.
 - Lossless KG v5 migration/audit path.
 
-## v0.9 — Adaptive HỌC90 runtime — COMPLETED
+## v0.9 — Adaptive HỌC90 runtime — implemented, recheck live gates
 
 - Evidence-based learner mastery M0–M7.
 - Learner Error Graph with observed-error history.
