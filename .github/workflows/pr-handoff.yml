@@ -1,7 +1,8 @@
 name: PR handoff
 
 on:
-  pull_request_target:
+  # Read-only metadata check. Keep the validator pinned to the trusted base below.
+  pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
 permissions:
