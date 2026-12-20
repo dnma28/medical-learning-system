@@ -2,6 +2,11 @@
 
 HỌC90 can begin on a user-selected file and a verified chapter window. A complete Source Map remains useful for curriculum navigation, whole-book coverage and promoted-runtime readiness. It is not required for the explicit direct session.
 
+Direct learning is available to any accessible material the learner chooses,
+not only the 16 curriculum textbooks. For topic-based selection, non-PDF
+formats, and inventory, follow [Drive-first HỌC90](HOC90_DRIVE_FIRST.md).
+The PDF command below remains the verified-page candidate path.
+
 ## Source selection and evidence
 
 1. When the learner explicitly names or links a file, resolve that exact Drive ID and materialize the original bytes read-only. Use the TOC, internal headings and PDF outline to locate the requested chapter. Ask for a choice only if editions or targets remain ambiguous. A resume reuses the same Drive ID and fingerprint. A changed fingerprint requires fresh anchoring.

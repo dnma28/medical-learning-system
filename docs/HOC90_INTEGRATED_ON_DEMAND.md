@@ -6,6 +6,12 @@ Preserve sequential chapter study as the default HỌC90 mode while allowing the
 
 This does not replace the curriculum, the Source Map, or the primary textbook. It adds a learner-invoked study mode for connecting a current structure or mechanism across compatible sources.
 
+For a topic request in chat that names or searches learner-selected Drive
+materials, use [Drive-first HỌC90](HOC90_DRIVE_FIRST.md). That direct evidence
+workflow can consult sources outside the logical-book registry. It is distinct
+from the existing runtime's `integrated_on_demand` mode, whose curriculum,
+return-target and logical-book contracts remain unchanged.
+
 ## Modes
 
 ### `chapter_sequential`

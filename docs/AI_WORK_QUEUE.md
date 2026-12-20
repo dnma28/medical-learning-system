@@ -49,6 +49,15 @@ Prefer batch deterministic extraction and small review queues. Run models on amb
 
 ## Current priority
 
-Milestone #97 remains **Complete Source Maps — 16 logical books**. The Costanzo pilot has passed end-to-end, so the operating mode is now serial book closure using the same immutable staging → independent review → certificate → explicit single-book promotion contract. Refresh live readiness before choosing work; do not infer the queue from dated counts.
+**First priority: useful study from learner-selected Drive materials.** Use
+[Drive-first HỌC90](HOC90_DRIVE_FIRST.md), with metadata-only discovery and bounded
+source reads. Prioritize gaps that block the learner's next real learning task.
+No need to complete, classify or certify an entire library before studying.
+
+Milestone #97 remains **Complete Source Maps — 16 logical books**, a separate
+curated-source/navigation backlog. #210 remains its bounded conversion work.
+When working on that lane, keep immutable staging → independent review →
+certificate → explicit single-book promotion. Refresh live readiness before
+choosing source-map work; do not infer the queue from dated counts.
 
 As of the 2026-09-28 live refresh, **6/16** books are promoted and `ready_for_hoc90`: Costanzo, Kandel, Magee, Stryer, Bates, and Ganong. Guyton/Hall is the current serial closure target; its remaining B3 classification must stay in small independently reviewed batches. Neumann, Junqueira, Katzung, Kisner, and Robbins retain explicit source/access/corruption/binding blockers and must not be advanced by inference. See `SOURCE_MAP_EXECUTION_PLAN.md` for resume/no-progress rules and the corpus transition gate. Do not bulk-promote, infer `page_end`, or use MarkItDown to turn uncertain PDF locators into `verified`.

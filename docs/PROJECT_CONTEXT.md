@@ -5,6 +5,14 @@
 > Supabase state, and exact Drive evidence for the assigned source. Newer live state
 > overrides every count/status below.
 
+## Learner-first operating direction (2026-12-20)
+
+The user requested learning from any relevant accessible Drive material instead of
+waiting for 16 Source Maps. Use the [Drive-first workflow](HOC90_DRIVE_FIRST.md)
+for explicit topic/file requests. The 16-book figures below describe only the
+historical curated textbook/certification lane. No existing runtime permissions,
+curriculum, Source Map certification or KG gates change with this direction.
+
 ## System boundary
 
 The project is an adaptive medical-learning system, not a standalone knowledge graph.
