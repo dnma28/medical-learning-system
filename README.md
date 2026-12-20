@@ -2,6 +2,22 @@
 
 Source-grounded, adaptive medical learning backend for the **Học nền tảng y học** project.
 
+## Học từ kho tài liệu Drive
+
+**Hướng chính: học theo mục tiêu, không chờ một danh mục 16 giáo trình hoàn tất.**
+Dùng thư mục học tập do người học chọn hoặc một tệp được chỉ định. Tìm và mở
+phần tài liệu liên quan, xác minh vị trí/dẫn chứng rồi học theo HỌC90. Danh mục
+16 giáo trình là bộ nguồn tuyển chọn phục vụ lộ trình và chứng nhận, không
+phải danh sách nguồn được phép học duy nhất.
+
+- `HỌC 90: học [chủ đề]` — tìm nguồn liên quan trong phạm vi Drive đã chọn.
+- `HỌC 90: học từ [tệp hoặc link], [phần cần học]` — học trực tiếp từ nguồn chọn.
+- `HỌC 90: bắt đầu / tiếp tục` — giữ nguyên luồng chương trình đã duyệt.
+
+Các lệnh theo chủ đề/tệp là hướng dẫn cho gia sư trong chat; chưa phải API router
+tự động. Bản thử nghiệm inventory/đọc trực tiếp, định dạng và giới hạn:
+[Drive-first HỌC90](docs/HOC90_DRIVE_FIRST.md).
+
 ## Học trong chat
 
 [Thử một buổi Y19 và chuyển phiếu H90/2](docs/HOC90_CHAT_PILOT_VI.md) · [Rà soát hệ thống và tiêu chí nghiệm thu](docs/HOC90_PROJECT_AUDIT.md)
@@ -12,7 +28,7 @@ The optional private handoff CLI works with H90/2 release 2.1. It requires no da
 
 v0.10.1 makes HỌC90 source-aware on top of the v0.10 Book Registry and logical-book Source Map layer:
 
-- **Google Drive** holds original textbooks, learner-approved curriculum, and human-readable Source Map drafts or reviewed mirrors. These maps are reconciled against the textbooks; their presence in Drive does not certify completeness.
+- **Google Drive** holds original learning materials (including textbooks), learner-approved curriculum, and human-readable Source Map drafts or reviewed mirrors. These maps are reconciled against the textbooks; their presence in Drive does not certify completeness.
 - **GitHub** holds machine contracts, retrieval, validation, routing, tests, and migrations.
 - **Supabase** is the primary runtime state store for learner state and HỌC90 sessions.
 - **ChatGPT** is the teaching interface.
@@ -25,10 +41,13 @@ v0.10.1 makes HỌC90 source-aware on top of the v0.10 Book Registry and logical
 
 ```mermaid
 flowchart TD
-    T["Drive textbooks"] --> P["Parser / evidence alignment"]
-    T --> S["Source Map proposal + human review"]
+    T["Drive learning materials"] --> P["Parser / evidence alignment"]
+    T --> I["Scoped inventory / selected files"]
+    I --> B["Bounded read + locator verification"]
+    B --> H
+    T --> F["Curated textbook subset"]
+    F --> S["Source Map proposal + human review"]
     D["Drive Source Map drafts / reviewed mirrors"] --> S
-    P --> S
     P --> C["Candidate / Evidence Graph"]
     S --> V["TOC audit + certificate + promotion"]
     V --> M["Verified Source Map"]
@@ -44,7 +63,7 @@ flowchart TD
     E --> U
 ```
 
-Parser output proposes Source Map structure and locators; a human-readable Drive map can also supply or receive corrections. The original textbook and audited TOC are the authority. Only a certified and promoted map becomes runtime navigation. The Router reads the verified map, validated medical knowledge, and learner state. Learner responses produce events; aggregates such as mastery and observed errors are updated from those events, never from the KG.
+A learner-selected material can supply verified evidence directly in chat without a Source Map or registry membership. The approved curriculum route retains its existing gates. For the curated textbook subset, parser output proposes Source Map structure and locators; a human-readable Drive map can also supply or receive corrections. The original textbook and audited TOC are the authority. Only a certified and promoted map becomes runtime navigation. The Router reads the verified map, validated medical knowledge, and learner state. Learner responses produce events; aggregates such as mastery and observed errors are updated from those events, never from the KG.
 
 ## Core invariants
 

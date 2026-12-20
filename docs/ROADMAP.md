@@ -4,6 +4,29 @@
 
 See the [evidence review](HOC90_PROJECT_AUDIT.md) and [Vietnamese pilot](HOC90_CHAT_PILOT_VI.md). Track the implementation, CI results, current production readback and actual learner outcomes separately. The release labels below describe engineering milestones. A past deployment or a simulated test cannot establish present readiness or delayed retention.
 
+## Learner-first priority — Drive materials
+
+The next deliverable is useful topic/file-directed learning across a selected Drive
+scope. The 16-book milestone remains a curated Source Map and certification backlog,
+not a prerequisite for learning. Keep existing approved curriculum, production
+state and all promotion gates unchanged.
+
+1. Inventory permitted metadata, deduplicate by exact file ID and route by MIME.
+   Reuse bounded PDF extraction and exact local text line windows; inspect the
+   relevant evidence rather than bulk-converting all files.
+2. Trial selection against actual learning questions spanning foundational science,
+   anatomy, physiology and clinical application. Add native Doc/Slide/Sheet,
+   Office, scan/OCR and visual evidence paths in order of measured gaps.
+3. Develop incremental private metadata/evidence caching only for frequently used
+   files; invalidate on version/hash change. Measure time to first verified
+   explanation and question, source traceability, relevance and cost.
+4. Compare retrieval over heterogeneous sources using real, independently checked
+   relevance labels and learner outcomes. No automated KG or mastery promotion.
+
+See [Drive-first HỌC90](HOC90_DRIVE_FIRST.md) for the runnable initial slice.
+No all-file extraction, autonomous topic router or production deployment is
+claimed by this milestone.
+
 ## Completed foundations
 
 ### v0.1–v0.8.x — source, retrieval, evidence, and KG foundation
