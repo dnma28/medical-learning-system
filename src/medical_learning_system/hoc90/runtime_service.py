@@ -6,6 +6,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel
 
 from ..learning.router import (
+    AdaptiveAction,
     LearningRouter,
     RetrievalEligibility,
     RoutingContext,
@@ -21,6 +22,8 @@ from .bootstrap import (
 )
 from .session import (
     Hoc90Session,
+    LearningEvent,
+    LearningEventType,
     SessionCheckpoint,
     SessionStage,
     SessionStatus,
@@ -238,7 +241,8 @@ class Hoc90RuntimeService:
             verified_evidence_ids=(
                 resolved_source.evidence_ids
                 if resolved_source is not None and resolved_source.source_ref == source_ref
-                and any(text.strip() for text in resolved_source.passages)
+                and len(resolved_source.evidence_ids) == len(resolved_source.passages)
+                and all(text.strip() for text in resolved_source.passages)
                 else []
             ),
             weak_required_prerequisite_ids=list(weak_required_prerequisite_ids or []),
@@ -268,7 +272,7 @@ class Hoc90RuntimeService:
         decision = active_router.route_next(routing_context)
 
         return Hoc90TurnResolution(
-            session=active_session,
+            session=active_session.model_copy(deep=True),
             source_ref=source_ref,
             routing_context=routing_context,
             decision=decision,
@@ -276,6 +280,58 @@ class Hoc90RuntimeService:
             source_error_code=source_error_code,
             source_error_message=source_error_message,
         )
+
+    def validate_retrieval_event(
+        self,
+        *,
+        asked: Hoc90TurnResolution,
+        event: LearningEvent,
+        source_context_resolver: SourceContextResolver,
+        verified_item: RetrievalEligibility,
+        asked_question_id: str,
+        freshness_verified: bool = False,
+    ) -> None:
+        """Re-read the due queue and source before an authorized native submission.
+
+        Supply a newly verified binding, never an assertion from the learner.
+        This check grants no write permission and cannot replace transactional checks.
+        """
+        key = event.concept_id
+        if (
+            event.event_type != LearningEventType.RETRIEVAL
+            or not key or not event.question_id or not event.question_id.strip()
+            or event.question_id != asked_question_id
+            or not event.answer_summary or not event.answer_summary.strip()
+            or event.metadata.get("evidence_kind") == "recognition"
+            or asked.decision.action != AdaptiveAction.START_RETRIEVAL
+            or asked.decision.target_ids != [key]
+            or asked.session.session_id != event.session_id
+            or asked.source_ref is None or asked.source_ref != event.source_ref
+            or asked.routing_context.due_eligibility.get(key) != verified_item
+        ):
+            raise ValueError("Missing response or mismatched retrieval binding.")
+        current = self.resolve_turn(
+            session_id=event.session_id,
+            session_start=True,
+            source_context_resolver=source_context_resolver,
+            due_eligibility={key: verified_item},
+            freshness_verified=freshness_verified,
+        )
+        pending = current.session.checkpoint
+        if (
+            current.session.status != SessionStatus.ACTIVE
+            or current.session.session_id != event.session_id
+            or current.session.updated_at != asked.session.updated_at
+            or current.session.checkpoint != asked.session.checkpoint
+            or (pending and pending.pending_deeptutor_interaction is not None)
+            or (pending and pending.hint_level > event.hint_level)
+            or (pending and pending.question_id and pending.question_id != event.question_id)
+            or (pending and pending.question_id and pending.concept_id != key)
+            or current.source_context != asked.source_context
+            or current.decision.action != AdaptiveAction.START_RETRIEVAL
+            or current.decision.target_ids != [key]
+        ):
+            raise ValueError("Stale session, queue or evidence. Reconcile before submission.")
 
     def _resolve_session(
         self,

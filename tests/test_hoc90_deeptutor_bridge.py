@@ -294,3 +294,92 @@ def test_stale_interaction_id_is_rejected_without_event():
         assert store.events == []
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("action", [
+    AdaptiveAction.START_RETRIEVAL, AdaptiveAction.SOURCE_RECOVERY,
+    AdaptiveAction.VERIFY_CURRENT_EVIDENCE, AdaptiveAction.ERROR_REMEDIATION,
+    AdaptiveAction.TRANSFER,
+])
+def test_quiz_override_cannot_bypass_native_routes(action):
+    store = FakeStore(_session())
+    with pytest.raises(ValueError, match="MLS-native"):
+        asyncio.run(Hoc90DeepTutorBridge(store=store).prepare(
+            session_id="session-1", decision=_decision(action), quiz=True,
+            source_context=["fixture"], reading=DeepTutorReadingInput(material_id="fixture"),
+        ))
+    assert store.session.checkpoint is None and not store.events
+
+
+class InterruptedStore(FakeStore):
+    def __init__(self, committed):
+        super().__init__(_session())
+        self.committed = committed
+        self.trace = []
+
+    def get_deeptutor_submission(self, **kwargs):
+        self.trace.append("read")
+        return super().get_deeptutor_submission(**kwargs)
+
+    def commit_deeptutor_submission(self, **kwargs):
+        self.trace.append("commit")
+        if self.committed:
+            super().commit_deeptutor_submission(**kwargs)
+        raise TimeoutError("interrupted")
+
+
+def interrupted_fixture(committed):
+    async def runner(*args):
+        return {"type": "card", "title": "Fixture", "message": "Explain.",
+                "payload": {"steps": ["one"]}}
+
+    store = InterruptedStore(committed)
+    bridge = Hoc90DeepTutorBridge(store=store, executor=DeepTutorRuntimeExecutor(runner=runner))
+    prepared = asyncio.run(bridge.prepare(
+        session_id="session-1", decision=_decision(), source_context=["verified fixture"],
+        reading=DeepTutorReadingInput(material_id="fixture"),
+    ))
+    return store, bridge, DeepTutorSubmission(
+        interaction_id=prepared.interaction.interaction_id, learner_response="attempt",
+    )
+
+
+def test_lost_ack_readback_and_replay_are_single_commit():
+    store, bridge, submission = interrupted_fixture(True)
+    saved = bridge.submit(session_id="session-1", submission=submission)
+    assert store.trace == ["read", "commit", "read"]
+    assert store.session.checkpoint.pending_deeptutor_interaction is None
+    assert bridge.submit(session_id="session-1", submission=submission) == saved
+    with pytest.raises(ValueError, match="Conflicting"):
+        bridge.submit(session_id="session-1", submission=submission.model_copy(
+            update={"learner_response": "different"},
+        ))
+    assert store.events == [saved] and store.trace.count("commit") == 1
+    assert saved.metadata["automatic_mastery_credit"] is False
+
+
+def test_unknown_write_has_no_automatic_retry_or_lost_checkpoint():
+    store, bridge, submission = interrupted_fixture(False)
+    before = store.session.model_copy(deep=True)
+    with pytest.raises(TimeoutError):
+        bridge.submit(session_id="session-1", submission=submission)
+    assert store.trace == ["read", "commit", "read"]
+    assert store.session == before and not store.events
+
+
+@pytest.mark.parametrize("drift", ["source", "concept", "interaction", "route"])
+def test_changed_pending_binding_blocks_commit(drift):
+    store, bridge, submission = interrupted_fixture(True)
+    checkpoint = store.session.checkpoint
+    pending = checkpoint.pending_deeptutor_interaction
+    if drift == "source":
+        checkpoint.source_ref.source_anchor["page_start"] += 1
+    elif drift == "concept":
+        checkpoint.concept_id = "another"
+    elif drift == "interaction":
+        pending["execution"]["interaction_id"] = "other"
+    else:
+        pending["task"]["routing_action"] = "verify_current_evidence"
+    with pytest.raises(ValueError, match="checkpoint"):
+        bridge.submit(session_id="session-1", submission=submission)
+    assert store.trace == ["read"] and not store.events

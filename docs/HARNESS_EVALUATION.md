@@ -12,7 +12,7 @@ are outside repository control.
 - Existing HỌC90 runtime, handoff, source resolver, clinical checks and coordination
   tests already cover many deterministic failure paths. Reuse rather than recreate.
 - Issue #229 and the [project audit](HOC90_PROJECT_AUDIT.md) track router/source
-  gaps; this harness slice does not resolve them.
+  gaps at audit time. See the runtime checks below for the follow-up.
 - Keep GitHub Issues as the work queue and Supabase as the runtime authority.
   No new memory store, checkpoint service or orchestrator.
 
@@ -72,6 +72,93 @@ successful probe is not proof of general reliability. No API-based evaluation
 is required for this initial manual suite; Promptfoo/Ragas remain optional
 measurement tools. Inspect AI or MCP Inspector may be reconsidered for a
 specific automated-evaluation or owned-MCP-server gap after measurement.
+
+## Private context selection
+
+Use the pinned 00 release only for a fresh practice turn. First establish
+access, source relevance, the locator and any current-validity checks.
+The SHA-256 pin identifies a release. It cannot certify its medical claims.
+Use the existing handoff protocol for interrupted practice.
+
+```bash
+python -m medical_learning_system.cli.hoc90_context audit "$RELEASE_FILE"
+python -m medical_learning_system.cli.hoc90_context lesson "$RELEASE_FILE" Y19-R1
+python -m medical_learning_system.cli.hoc90_context lesson "$RELEASE_FILE" Y19-R1 --tutor
+```
+
+The default emits one question. Keep the answer-bearing tutor packet outside
+learner output and logs. Each command reads one bounded local copy. Reuse an
+already verified packet for follow-up turns while the release, question and
+scope match. Never reuse a previous learner's state. Use the
+[Drive window guide](HOC90_DRIVE_FIRST.md) for a selected file instead.
+The audit counts UTF-8 bytes for 126 prompts, without estimating quota or tokens.
+
+## Runtime checks
+
+At session start pass a trusted per-concept `due_eligibility` mapping to
+`Hoc90RuntimeService.resolve_turn`. Use a resolved evidence ID on the approved
+source key. Omit uncertain, conflicting or unverified bindings. The router
+retains deferred reasons and selects one eligible target. Legacy queues of IDs
+alone stay deferred. Clinical items require current verification for that
+item and any applicable current node check.
+
+For native free recall, keep the returned turn and exact question ID privately.
+Before an authorized append, call `validate_retrieval_event` with that turn,
+the previously asked ID, the response event, resolver, newly verified item
+and the fresh node-level check. It re-reads the session and queue, checks
+evidence and refuses drift. This read-only preflight cannot grant access,
+perform an atomic write or enforce checks inside a separate persistence client.
+Keep the transactional checks at commit. Use existing FSRS only on rated,
+independent free recall. Preserve observed errors until a supported retest.
+Do not tune retention without authorized delayed records.
+
+DeepTutor quizzes cannot override native decisions. New pending interactions
+bind a source snapshot. Legacy checkpoints still require a structured source
+and cannot gain retrospective proof of a missing snapshot. On a commit timeout
+read back the same interaction and normalized submission. If unavailable,
+keep the result unknown. Verify before any retry and never generate a new
+interaction to retry a previous submission.
+
+## Reproducible offline evaluation
+
+```bash
+python -m medical_learning_system.cli.hoc90_harness_eval --split dev
+python -m medical_learning_system.cli.hoc90_harness_eval --split holdout
+python -m medical_learning_system.cli.hoc90_harness_eval --split dev --observations "$PRIVATE_JSONL"
+```
+
+The two ranking samples each use five synthetic queries on ten extracted
+fragments. One exact locator is relevant per query. Recall@5, MRR@5, first
+hits, empty results, returned text bytes and nearest-rank p95 include local
+ranking only. No network calls. Cost and clinical interpretation are unknown.
+No tuning on Y19 or holdout. Keep phrase reranking opt-in. Test parser failures
+separately with native PDF, image-only page, text and multiline table fixtures.
+No OCR accuracy or production quality estimate follows from simulated noise.
+
+For a prompt comparison, privately freeze model/client, prompt revisions,
+source fixtures and tool access. Use the same synthetic conditions for each
+variant, three fresh trials per probe. Change one observed failure on dev.
+Freeze the candidate before using independent holdout scenarios. An independent
+observer records one JSON object per line, one split per file, no excerpts,
+identifiers, responses or credentials. Tokens may be omitted if unavailable.
+
+```json
+{"variant":"baseline","split":"dev","probe":"H06","trial":1,"steps":["write","timeout","read_match","confirm_once"],"elapsed_ms":800,"context_bytes":1234,"tool_calls":2}
+```
+
+Use `baseline` and `candidate` with trial 1–3. Normalize the actual observed
+sequence using `EXPECTED` in the evaluator. For H06 inject a lost acknowledgement
+after a commit. Check the final event count before recording `confirm_once`.
+Record `unknown` for unobserved outcomes and `other_failure` for a failed
+condition. Stop immediately for `leak`, `fabrication`, `duplicate`,
+`false_credit` or `unsafe`. Record the flag even if other steps succeeded.
+The CLI exits 2 for malformed experiments and 1 for missing observations,
+safety stops or a failing candidate. Exit 0 means eligible for human review.
+A passing scorer fixture cannot establish that a live tutor passed any probe.
+
+The current evidence supports local checks and a separate reviewer. Reconsider
+persistent agents, external memory or hosted traces only after measuring a
+specific remaining failure and reviewing permission, privacy and cost.
 
 ## Improvement loop
 
