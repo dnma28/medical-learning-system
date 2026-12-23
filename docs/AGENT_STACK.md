@@ -219,3 +219,12 @@ Do not run Graphify and GitNexus automatically on every task.
 
 Generated local graph state belongs outside Git. `graphify-out/` and
 `.gitnexus/` are ignored.
+
+## HỌC90 tutor harness
+
+For learner-facing HỌC90 or chat recovery, load the repository-scoped
+[tutor harness skill](../.codex/skills/hoc90-tutor-harness/SKILL.md) on demand.
+The [harness evaluation playbook](HARNESS_EVALUATION.md) maps existing
+deterministic regression tests to risks and defines separate manual tutor
+probes. This is an instruction and verification layer only; no new provider,
+dependency, orchestrator, state store or runtime permission is introduced.

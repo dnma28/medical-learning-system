@@ -88,3 +88,12 @@ use the repo-scoped Codex skill at
 `.codex/skills/resumable-source-map-worker/SKILL.md`. It defines the live-first resume,
 scope-lock, dedup, artifact readback, concurrency, and checkpoint protocol. The skill does
 not override a narrower user-authorized scope or the source-integrity invariants above.
+
+## HỌC90 tutor harness (on demand)
+
+For learner-facing HỌC90 START/CONTINUE, explicit topic/file study, or session
+recovery, read the [HỌC90 tutor harness skill](.codex/skills/hoc90-tutor-harness/SKILL.md).
+It selects only the relevant existing contracts and preserves their authority.
+For harness regressions, use [the evaluation playbook](docs/HARNESS_EVALUATION.md).
+Do not load either for unrelated coding tasks or substitute it for the separate
+Source Map worker skill.
