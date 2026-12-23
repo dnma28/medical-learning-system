@@ -112,9 +112,17 @@ class Hoc90RuntimeService:
                 raise Hoc90BootstrapError(
                     "Bootstrap planner returned RESUME without a resumable session."
                 )
+            # The atomic submission contract requires a paused session while
+            # a DeepTutor interaction is outstanding. Resume its question only.
+            pending = (
+                resumable.checkpoint is not None
+                and resumable.checkpoint.pending_deeptutor_interaction is not None
+            )
+            if pending and resumable.status != SessionStatus.PAUSED:
+                raise Hoc90BootstrapError("Inconsistent pending interaction. Review session state.")
             session = (
                 resumable.resume()
-                if resumable.status == SessionStatus.PAUSED
+                if resumable.status == SessionStatus.PAUSED and not pending
                 else resumable
             )
             if session is not resumable:

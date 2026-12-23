@@ -1,3 +1,5 @@
+import pytest
+
 from medical_learning_system.deeptutor_adapter import (
     DeepTutorCapability,
     DeepTutorHoc90Adapter,
@@ -66,3 +68,15 @@ def test_reading_quiz_is_explicitly_recognition_only():
     assert task.capability == DeepTutorCapability.READING_QUIZ
     assert task.evidence_ceiling == "M1"
     assert task.automatic_mastery_credit is False
+
+
+@pytest.mark.parametrize("action", [
+    AdaptiveAction.START_RETRIEVAL, AdaptiveAction.SOURCE_RECOVERY,
+    AdaptiveAction.VERIFY_CURRENT_EVIDENCE, AdaptiveAction.ERROR_REMEDIATION,
+    AdaptiveAction.TRANSFER,
+])
+def test_quiz_override_cannot_bypass_native_routes(action):
+    with pytest.raises(ValueError, match="MLS-native"):
+        DeepTutorHoc90Adapter().build_reading_quiz(
+            _decision(action), source_context=["synthetic fixture"],
+        )

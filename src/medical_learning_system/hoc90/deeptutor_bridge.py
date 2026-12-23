@@ -34,13 +34,16 @@ class DeepTutorSubmission(BaseModel):
     interaction_id: str = Field(min_length=1)
     learner_response: str | None = None
     question_id: str | None = None
-    selected_choice_index: int | None = Field(default=None, ge=0)
+    selected_choice_index: int | None = Field(default=None, ge=0, strict=True)
 
     @model_validator(mode="after")
     def validate_shape(self) -> "DeepTutorSubmission":
         has_text = bool((self.learner_response or "").strip())
-        has_choice = self.question_id is not None and self.selected_choice_index is not None
-        if has_text == has_choice:
+        has_choice = bool((self.question_id or "").strip()) and self.selected_choice_index is not None
+        if not (
+            (has_text and self.selected_choice_index is None)
+            or (has_choice and self.learner_response is None)
+        ):
             raise ValueError(
                 "Provide either learner_response or question_id + selected_choice_index."
             )
@@ -179,11 +182,20 @@ class Hoc90DeepTutorBridge:
         )
         execution = DeepTutorExecutionResult.model_validate(execution_payload)
 
+        quiz = task.capability == DeepTutorCapability.READING_QUIZ
+        source_text = DeepTutorRuntimeExecutor._source_text(task)
         if (
             session.status != SessionStatus.PAUSED
             or execution.interaction_id != submission.interaction_id
             or self.adapter._capability_for(task.routing_action) == DeepTutorCapability.MLS_NATIVE
-            or not any(passage.strip() for passage in task.source_context)
+            or execution.source_sha256 != sha256(source_text.encode("utf-8")).hexdigest()
+            or task.capability == DeepTutorCapability.MLS_NATIVE
+            or task.capability != execution.capability
+            or execution.authoritative or task.automatic_mastery_credit
+            or task.may_write_learner_state or task.may_write_medical_truth
+            or execution.evidence_ceiling != task.evidence_ceiling
+            or task.evidence_ceiling != ("M1" if quiz else None)
+            or quiz != (submission.selected_choice_index is not None)
             or checkpoint.source_ref is None
             or (
                 "source_ref" in pending
@@ -205,6 +217,20 @@ class Hoc90DeepTutorBridge:
                 hint_level=checkpoint.hint_level,
             )
         else:
+            questions = [
+                q for q in execution.payload.get("questions", [])
+                if q.get("id") == submission.question_id
+            ]
+            correct = execution.private_evaluation.get("answer_key", {}).get(submission.question_id)
+            if (
+                len(questions) != 1
+                or not isinstance(questions[0].get("choices"), list)
+                or type(correct) is not int
+                or not 0 <= correct < len(questions[0]["choices"])
+                or submission.selected_choice_index is None
+                or submission.selected_choice_index >= len(questions[0]["choices"])
+            ):
+                raise ValueError("Invalid quiz question, choice or evaluation key.")
             event = self.executor.build_quiz_answer_event_candidate(
                 session_id=session_id,
                 task=task,

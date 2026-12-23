@@ -246,6 +246,13 @@ def test_quiz_answer_key_survives_checkpoint_but_is_not_public():
 
         pending = store.session.checkpoint.pending_deeptutor_interaction
         assert pending["private_evaluation"]["answer_key"]["q_1"] == 1
+        for invalid in ({"learner_response": "free response"},
+                        {"question_id": "q_1", "selected_choice_index": 4}):
+            with pytest.raises(ValueError):
+                bridge.submit(session_id="session-1", submission=DeepTutorSubmission(
+                    interaction_id=prepared.interaction.interaction_id, **invalid,
+                ))
+            assert store.events == []
 
         event = bridge.submit(
             session_id="session-1",
@@ -367,7 +374,10 @@ def test_unknown_write_has_no_automatic_retry_or_lost_checkpoint():
     assert store.session == before and not store.events
 
 
-@pytest.mark.parametrize("drift", ["source", "concept", "interaction", "route"])
+@pytest.mark.parametrize("drift", [
+    "source", "concept", "interaction", "route", "text", "digest", "capability",
+    "ceiling", "submission", "authority", "status",
+])
 def test_changed_pending_binding_blocks_commit(drift):
     store, bridge, submission = interrupted_fixture(True)
     checkpoint = store.session.checkpoint
@@ -378,8 +388,80 @@ def test_changed_pending_binding_blocks_commit(drift):
         checkpoint.concept_id = "another"
     elif drift == "interaction":
         pending["execution"]["interaction_id"] = "other"
+    elif drift == "text":
+        pending["task"]["source_context"] = ["other passage"]
+    elif drift == "digest":
+        pending["execution"]["source_sha256"] = "f" * 64
+    elif drift == "capability":
+        pending["execution"]["capability"] = "reading_quiz"
+    elif drift == "ceiling":
+        pending["execution"]["evidence_ceiling"] = "M1"
+    elif drift == "submission":
+        submission = DeepTutorSubmission(
+            interaction_id=submission.interaction_id, question_id="q1", selected_choice_index=1,
+        )
+    elif drift == "authority":
+        pending["task"]["automatic_mastery_credit"] = True
+    elif drift == "status":
+        store.session = store.session.complete()
     else:
         pending["task"]["routing_action"] = "verify_current_evidence"
     with pytest.raises(ValueError, match="checkpoint"):
         bridge.submit(session_id="session-1", submission=submission)
     assert store.trace == ["read"] and not store.events
+
+
+@pytest.mark.parametrize("command", ["start", "continue"])
+def test_bootstrap_preserves_pending_interaction_until_exact_submission(command):
+    from medical_learning_system.hoc90.bootstrap import Hoc90Command
+    from medical_learning_system.hoc90.runtime_service import Hoc90RuntimeService
+
+    store, bridge, submission = interrupted_fixture(True)
+    store.load_resumable_session = lambda: store.session
+    store.get_active_blueprint = lambda: None
+    checkpoint = store.session.checkpoint.model_copy(deep=True)
+    resumed = Hoc90RuntimeService(store).bootstrap(Hoc90Command(command))
+    assert resumed.resumed and resumed.session.checkpoint == checkpoint
+    assert resumed.session.status.value == "paused" and store.session.status.value == "paused"
+    saved = bridge.submit(session_id="session-1", submission=submission)
+    assert store.events == [saved]
+    assert store.trace == ["read", "commit", "read"]
+    assert store.session.checkpoint.pending_deeptutor_interaction is None
+
+
+def test_active_with_unresolved_deeptutor_is_a_conflict():
+    from medical_learning_system.hoc90.bootstrap import Hoc90Command
+    from medical_learning_system.hoc90.runtime_service import Hoc90BootstrapError, Hoc90RuntimeService
+
+    store, bridge, submission = interrupted_fixture(True)
+    store.session = store.session.resume()
+    store.load_resumable_session = lambda: store.session
+    store.get_active_blueprint = lambda: None
+    with pytest.raises(Hoc90BootstrapError, match="pending interaction"):
+        Hoc90RuntimeService(store).bootstrap(Hoc90Command.CONTINUE)
+    with pytest.raises(ValueError, match="checkpoint"):
+        bridge.submit(session_id="session-1", submission=submission)
+    assert store.trace == ["read"] and not store.events
+
+
+def test_bootstrap_cli_never_emits_passages_or_private_keys(monkeypatch, capsys):
+    import json
+    from types import SimpleNamespace
+
+    from medical_learning_system.cli import hoc90_bootstrap as cli
+
+    store, _, submission = interrupted_fixture(True)
+    store.load_resumable_session = lambda: store.session
+    store.get_active_blueprint = lambda: None
+    pending = store.session.checkpoint.pending_deeptutor_interaction
+    pending["private_evaluation"]["answer_key"] = {"private": 3}
+    args = SimpleNamespace(command="continue", approved_curriculum_position=None)
+    monkeypatch.setattr(cli, "_parser", lambda: SimpleNamespace(parse_args=lambda: args))
+    monkeypatch.setattr(cli, "build_supabase_client", lambda: object())
+    monkeypatch.setattr(cli, "SupabaseLearningStateStore", lambda client: store)
+    cli.main()
+    output = capsys.readouterr().out
+    assert json.loads(output)["pending_interaction_id"] == submission.interaction_id
+    assert "private" not in output and "verified fixture" not in output
+    assert "pending_deeptutor_interaction" not in output
+    assert pending["private_evaluation"]["answer_key"] == {"private": 3}

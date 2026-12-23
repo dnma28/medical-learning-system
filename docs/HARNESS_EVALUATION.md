@@ -102,22 +102,9 @@ retains deferred reasons and selects one eligible target. Legacy queues of IDs
 alone stay deferred. Clinical items require current verification for that
 item and any applicable current node check.
 
-For native free recall, keep the returned turn and exact question ID privately.
-Before an authorized append, call `validate_retrieval_event` with that turn,
-the previously asked ID, the response event, resolver, newly verified item
-and the fresh node-level check. It re-reads the session and queue, checks
-evidence and refuses drift. This read-only preflight cannot grant access,
-perform an atomic write or enforce checks inside a separate persistence client.
-Keep the transactional checks at commit. Use existing FSRS only on rated,
-independent free recall. Preserve observed errors until a supported retest.
-Do not tune retention without authorized delayed records.
-
-DeepTutor quizzes cannot override native decisions. New pending interactions
-bind a source snapshot. Legacy checkpoints still require a structured source
-and cannot gain retrospective proof of a missing snapshot. On a commit timeout
-read back the same interaction and normalized submission. If unavailable,
-keep the result unknown. Verify before any retry and never generate a new
-interaction to retry a previous submission.
+DeepTutor reading quizzes cannot override native decisions. Retain the existing
+handoff protocol and confirm event readback before any retry. Keep FSRS
+scheduling separate from mastery. Use only authorized, independent free recall.
 
 ## Reproducible offline evaluation
 
