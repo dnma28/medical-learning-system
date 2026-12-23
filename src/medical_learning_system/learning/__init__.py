@@ -5,6 +5,7 @@ from .router import (
     LearningRoute,
     LearningRouter,
     QualityMode,
+    RetrievalEligibility,
     RoutingContext,
     RoutingDecision,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "LearningRouter",
     "LearningValue",
     "QualityMode",
+    "RetrievalEligibility",
     "RoutingContext",
     "RoutingDecision",
 ]

@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from ..source_map import LearningValue
 
@@ -41,6 +41,21 @@ class LearningRequest(BaseModel):
     needs_source_lookup: bool = True
 
 
+class RetrievalEligibility(BaseModel):
+    """One concept-to-evidence binding supplied by a trusted verifier for this turn."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    source_spine: str = Field(pattern=r"\S")
+    evidence_id: str = Field(pattern=r"\S")
+    learning_value: LearningValue | None = None
+    freshness_required: StrictBool
+    freshness_verified: StrictBool = False
+
+    @property
+    def clinical(self) -> bool:
+        return self.freshness_required or self.learning_value == LearningValue.CURRENT_CLINICAL_CHECK
+
+
 class RoutingContext(BaseModel):
     session_start: bool = False
     source_spine: str | None = None
@@ -49,6 +64,8 @@ class RoutingContext(BaseModel):
     current_learning_value: LearningValue | None = None
 
     due_retrieval_concept_ids: list[str] = Field(default_factory=list)
+    due_eligibility: dict[str, RetrievalEligibility] = Field(default_factory=dict)
+    verified_evidence_ids: list[str] = Field(default_factory=list)
     weak_required_prerequisite_ids: list[str] = Field(default_factory=list)
     open_error_ids: list[str] = Field(default_factory=list)
 
@@ -58,7 +75,7 @@ class RoutingContext(BaseModel):
     learner_requested_integration: bool = False
 
     freshness_required: bool = False
-    freshness_verified: bool = False
+    freshness_verified: StrictBool = False
     # Legacy v0.9 signal retained for compatibility. In v0.10.1 it is treated
     # as an implicit freshness requirement.
     current_claim_is_time_sensitive_clinical: bool = False
@@ -67,6 +84,14 @@ class RoutingContext(BaseModel):
     source_is_insufficient_for_explanation: bool = False
     ready_for_transfer: bool = False
 
+    @property
+    def requires_current_check(self) -> bool:
+        return (
+            self.freshness_required
+            or self.current_learning_value == LearningValue.CURRENT_CLINICAL_CHECK
+            or self.current_claim_is_time_sensitive_clinical
+        )
+
 
 class RoutingDecision(BaseModel):
     action: AdaptiveAction
@@ -74,6 +99,7 @@ class RoutingDecision(BaseModel):
     reason: str
     target_ids: list[str] = Field(default_factory=list)
     return_to_source_spine: str | None = None
+    deferred_retrievals: dict[str, AdaptiveAction] = Field(default_factory=dict)
     requires_user_approval: bool = False
 
 
@@ -104,13 +130,21 @@ class LearningRouter:
         return LearningRoute.CONCEPT_EXPLANATION
 
     def route_next_from_state(
+        self, context: RoutingContext, *, due_retrieval_provider: DueRetrievalProvider,
+        as_of: datetime | None = None, due_limit: int = 20,
+    ) -> RoutingDecision:
+        return self.route_next(self.with_due_items(
+            context, due_retrieval_provider=due_retrieval_provider, as_of=as_of, due_limit=due_limit,
+        ))
+
+    def with_due_items(
         self,
         context: RoutingContext,
         *,
         due_retrieval_provider: DueRetrievalProvider,
         as_of: datetime | None = None,
         due_limit: int = 20,
-    ) -> RoutingDecision:
+    ) -> RoutingContext:
         """Hydrate due retrievals from learner state before deterministic routing."""
         if context.session_start and not context.due_retrieval_concept_ids:
             context = context.model_copy(
@@ -123,19 +157,13 @@ class LearningRouter:
                     )
                 }
             )
-        return self.route_next(context)
+        return context
 
     def route_next(self, context: RoutingContext) -> RoutingDecision:
         quality = self._quality_mode(context)
 
         if context.session_start and context.due_retrieval_concept_ids:
-            return RoutingDecision(
-                action=AdaptiveAction.START_RETRIEVAL,
-                quality_mode=quality,
-                reason="Begin with due retrieval before new teaching.",
-                target_ids=context.due_retrieval_concept_ids,
-                return_to_source_spine=context.source_spine,
-            )
+            return self._select_due(context, quality)
 
         if context.source_gap or not context.source_anchor_available:
             return RoutingDecision(
@@ -148,12 +176,7 @@ class LearningRouter:
                 return_to_source_spine=context.source_spine,
             )
 
-        needs_freshness = (
-            context.freshness_required
-            or context.current_claim_is_time_sensitive_clinical
-        )
-
-        if needs_freshness and not context.freshness_verified:
+        if context.requires_current_check and not context.freshness_verified:
             return RoutingDecision(
                 action=AdaptiveAction.VERIFY_CURRENT_EVIDENCE,
                 quality_mode=QualityMode.CRITICAL,
@@ -231,11 +254,54 @@ class LearningRouter:
         )
 
     @staticmethod
+    def _select_due(context: RoutingContext, quality: QualityMode) -> RoutingDecision:
+        # All bindings are scoped to the resolved node. Never infer a binding from
+        # the queue itself, an unrelated passage, or a different question's check.
+        deferred = {}
+        selected = None
+        verified = set(context.verified_evidence_ids)
+        for key in dict.fromkeys(context.due_retrieval_concept_ids):
+            item = context.due_eligibility.get(key)
+            if (
+                not key.strip() or context.source_gap or not context.source_anchor_available
+                or not context.source_spine
+                or context.current_learning_value == LearningValue.REFERENCE_ONLY
+            ):
+                deferred[key] = AdaptiveAction.SOURCE_RECOVERY
+            elif context.requires_current_check and not context.freshness_verified:
+                deferred[key] = AdaptiveAction.VERIFY_CURRENT_EVIDENCE
+            elif (
+                item is None or item.source_spine != context.source_spine
+                or item.evidence_id not in verified
+                or item.learning_value == LearningValue.REFERENCE_ONLY
+            ):
+                deferred[key] = AdaptiveAction.SOURCE_RECOVERY
+            elif (item.clinical or context.requires_current_check) and not item.freshness_verified:
+                deferred[key] = AdaptiveAction.VERIFY_CURRENT_EVIDENCE
+            elif selected is None:
+                selected = key
+
+        if selected is not None:
+            action = AdaptiveAction.START_RETRIEVAL
+            if context.due_eligibility[selected].clinical:
+                quality = QualityMode.CRITICAL
+        else:
+            action = next(iter(deferred.values()))
+            quality = (QualityMode.CRITICAL if action == AdaptiveAction.VERIFY_CURRENT_EVIDENCE
+                       else QualityMode.DEEP)
+        return RoutingDecision(
+            action=action,
+            quality_mode=quality,
+            reason=("Ask one eligible due question." if selected is not None
+                    else "No eligible due question. Resolve the first deferred item."),
+            target_ids=[selected] if selected is not None else [],
+            return_to_source_spine=context.source_spine,
+            deferred_retrievals=deferred,
+        )
+
+    @staticmethod
     def _quality_mode(context: RoutingContext) -> QualityMode:
-        if (
-            context.freshness_required
-            or context.current_claim_is_time_sensitive_clinical
-        ):
+        if context.requires_current_check:
             return QualityMode.CRITICAL
         if context.learner_requested_integration or context.concept_is_complex:
             return QualityMode.DEEP

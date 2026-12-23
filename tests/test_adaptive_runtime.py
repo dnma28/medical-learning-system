@@ -16,6 +16,7 @@ from medical_learning_system.learning.router import (
     AdaptiveAction,
     LearningRouter,
     QualityMode,
+    RetrievalEligibility,
     RoutingContext,
 )
 from medical_learning_system.student.models import (
@@ -281,6 +282,10 @@ def test_router_prioritizes_retrieval_then_required_prerequisite():
         RoutingContext(
             session_start=True,
             source_spine="costanzo-6e/ch1",
+            verified_evidence_ids=["ev1"],
+            due_eligibility={"electrochemical-gradient": RetrievalEligibility(
+                source_spine="costanzo-6e/ch1", evidence_id="ev1", freshness_required=False,
+            )},
             due_retrieval_concept_ids=["electrochemical-gradient"],
             weak_required_prerequisite_ids=["logarithm"],
         )
@@ -437,6 +442,10 @@ def test_fsrs_due_retrieval_flows_from_event_store_into_router():
     decision = LearningRouter().route_next_from_state(
         RoutingContext(
             session_start=True,
+            verified_evidence_ids=["ev1"],
+            due_eligibility={"electrochemical-gradient": RetrievalEligibility(
+                source_spine="costanzo-6e/ch1", evidence_id="ev1", freshness_required=False,
+            )},
             source_spine="costanzo-6e/ch1",
         ),
         due_retrieval_provider=store,

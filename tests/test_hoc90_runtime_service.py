@@ -27,7 +27,7 @@ from medical_learning_system.hoc90.source_context import (
     SourceContextErrorCode,
     SourceContextUnavailable,
 )
-from medical_learning_system.learning.router import AdaptiveAction, QualityMode
+from medical_learning_system.learning.router import AdaptiveAction, QualityMode, RetrievalEligibility
 from medical_learning_system.source_map import LearningValue
 from medical_learning_system.supabase_storage import supabase_data
 
@@ -288,6 +288,10 @@ def test_resolve_turn_hydrates_due_retrieval_at_session_start():
 
     turn = service.resolve_turn(
         session=boot.session,
+        due_eligibility={"osmolarity-vs-tonicity": RetrievalEligibility(
+            source_spine=source_ref().routing_key, evidence_id="ev-costanzo-1",
+            freshness_required=False,
+        )},
         source_context_resolver=StaticResolver(),
     )
 
@@ -373,3 +377,23 @@ def test_supabase_data_normalizes_object_and_dict_responses():
     assert supabase_data(dict_resp) == [{"id": "2"}]
     assert supabase_data(empty_resp) == []
     assert callable(check_hoc90_readiness)
+
+
+def test_verified_turn_preserves_deferred_queue_and_rejects_stale_evidence():
+    store = Store(due_concepts=["old", "unknown", "ok"])
+    service = Hoc90RuntimeService(store)
+    evidence = {
+        key: RetrievalEligibility(source_spine=source_ref().routing_key, evidence_id=value,
+                                  freshness_required=False)
+        for key, value in (("old", "ev-obsolete"), ("ok", "ev-costanzo-1"))
+    }
+    active = session(SessionStatus.ACTIVE)
+    turn = service.resolve_turn(session=active, session_start=True, due_eligibility=evidence,
+                                source_context_resolver=StaticResolver())
+    assert turn.routing_context.due_retrieval_concept_ids == ["old", "unknown", "ok"]
+    assert turn.decision.target_ids == ["ok"]
+    assert list(turn.decision.deferred_retrievals) == ["old", "unknown"]
+    assert service.resolve_turn(
+        session=active, session_start=True, due_eligibility=evidence
+    ).decision.action == AdaptiveAction.SOURCE_RECOVERY
+    assert not store.saved
