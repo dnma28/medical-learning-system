@@ -18,12 +18,30 @@ mls_concept_mastery.next_review
         ↓
 list_due_retrieval_concept_ids()
         ↓
-LearningRouter.route_next_from_state()
+LearningRouter.with_due_items() → per-item evidence checks
         ↓
-START_RETRIEVAL before new teaching
+START_RETRIEVAL for the first eligible review
 ```
 
 The scheduler controls **when to ask again**, not **what the learner has mastered**.
+
+## Selecting a due question
+
+Pass a trusted, turn-local `due_eligibility` mapping keyed by scheduled concept ID to
+`Hoc90RuntimeService.resolve_turn`. Each RetrievalEligibility identifies the exact
+approved routing key, an evidence ID, the item's learning role and its independent
+freshness requirement/result. The caller must verify the concept-to-passage binding.
+Do not accept a learner or model declaration as verification. The service intersects
+these bindings with evidence IDs from the current resolver for the same source ref.
+A direct router caller must supply the equivalent verified_evidence_ids itself.
+
+An ID-only scheduler remains supported for collecting the queue. Without a binding
+or a resolver, due IDs are deferred for source recovery. The first eligible ID is
+asked alone. Inspect decision.deferred_retrievals for per-item reasons and the
+routing context for the complete ordered queue. An unresolved common spine blocks
+all questions on it. An item-specific failure only defers that item. Clinical items
+must pass their own current check even when the current spine was already verified.
+Resume at return_to_source_spine. Never change a due date or log an error for a deferral.
 
 ## Evidence gate
 

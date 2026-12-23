@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from ..learning.router import (
     LearningRouter,
+    RetrievalEligibility,
     RoutingContext,
     RoutingDecision,
 )
@@ -159,6 +160,7 @@ class Hoc90RuntimeService:
         router: LearningRouter | None = None,
         session_start: bool | None = None,
         due_retrieval_concept_ids: list[str] | None = None,
+        due_eligibility: dict[str, RetrievalEligibility] | None = None,
         weak_required_prerequisite_ids: list[str] | None = None,
         open_error_ids: list[str] | None = None,
         learner_requested_reference_detail: bool = False,
@@ -232,6 +234,13 @@ class Hoc90RuntimeService:
                 source_ref.learning_value if source_ref is not None else None
             ),
             due_retrieval_concept_ids=list(due_retrieval_concept_ids or []),
+            due_eligibility=due_eligibility or {},
+            verified_evidence_ids=(
+                resolved_source.evidence_ids
+                if resolved_source is not None and resolved_source.source_ref == source_ref
+                and any(text.strip() for text in resolved_source.passages)
+                else []
+            ),
             weak_required_prerequisite_ids=list(weak_required_prerequisite_ids or []),
             open_error_ids=merged_errors,
             source_gap=source_gap,
@@ -250,20 +259,13 @@ class Hoc90RuntimeService:
         active_router = router or LearningRouter()
         due_provider = getattr(self.store, "list_due_retrieval_concept_ids", None)
         if callable(due_provider):
-            decision = active_router.route_next_from_state(
+            routing_context = active_router.with_due_items(
                 routing_context,
                 due_retrieval_provider=self.store,  # type: ignore[arg-type]
                 as_of=as_of,
                 due_limit=due_limit,
             )
-            if is_session_start and not routing_context.due_retrieval_concept_ids:
-                routing_context = routing_context.model_copy(
-                    update={"due_retrieval_concept_ids": list(decision.target_ids)}
-                    if decision.action.value == "start_retrieval"
-                    else {}
-                )
-        else:
-            decision = active_router.route_next(routing_context)
+        decision = active_router.route_next(routing_context)
 
         return Hoc90TurnResolution(
             session=active_session,
