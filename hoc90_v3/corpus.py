@@ -272,6 +272,47 @@ class Corpus:
         self.s.write("UPDATE corpus_files SET state='STALE',last_note=? WHERE id=?",
                      (note, file["id"]))
 
+    def _prune_superseded_paths(self, roots, items):
+        """A fresh observation under B can disprove a previous path from A.
+
+        For roots outside this scan only remove unsupported edges. Never grant
+        new membership without a complete enumeration of that root. A rescan
+        of a nested root can also prove that a former child disappeared.
+        """
+        scanned=set(roots) | {k for k,m in items.items() if m["mime"]==FOLDER}
+        for row in self.s.all("SELECT id FROM corpus_roots WHERE complete=1"):
+            root=row["id"]
+            if root in roots:
+                continue
+            edges={}
+            for table,column in (("corpus_folders","folder_id"),("corpus_members","file_id")):
+                rows=self.s.all(f"SELECT {column} AS id,parents FROM {table} WHERE root_id=? AND present=1",(root,))
+                for r in rows:
+                    key=r["id"]
+                    known=set(json.loads(r["parents"]))
+                    fresh=items.get(key)
+                    if fresh:
+                        if (table=="corpus_folders")!=(fresh["mime"]==FOLDER) or known!=set(fresh["parents"]):
+                            known.clear()
+                    else:
+                        known.difference_update(scanned)
+                    edges[key]=(table,column,known)
+            children={}
+            for key,(_,_,parents) in edges.items():
+                for parent in parents:
+                    children.setdefault(parent,[]).append(key)
+            queue=[root]
+            reachable={root}
+            for parent in queue:
+                for key in children.get(parent,()):
+                    if key not in reachable:
+                        reachable.add(key)
+                        if edges[key][0]=="corpus_folders":
+                            queue.append(key)
+            for key in edges.keys()-reachable:
+                table,column,_=edges[key]
+                self.s.write(f"UPDATE {table} SET present=0 WHERE root_id=? AND {column}=?",(root,key))
+
     def _map_source(self, fid):
         matches = self.s.all("SELECT id,origin FROM sources WHERE original_id=? AND origin='drive'", (fid,))
         if len(matches) > 1:
@@ -336,6 +377,7 @@ class Corpus:
         actual_files = {fid: item for fid, item in items.items() if item["mime"] != FOLDER}
         stale = 0
         with self.s.transaction():
+            self._prune_superseded_paths(roots,items)
             for rid, (title, url) in roots.items():
                 self.s.write(
                     """INSERT INTO corpus_roots VALUES(?,?,?,?,1,?)
@@ -356,13 +398,17 @@ class Corpus:
                     prior=self.s.one("""SELECT r.version,r.fingerprint FROM sources s JOIN revisions r
                         ON r.id=s.active_revision WHERE s.id=? AND s.original_id=? AND s.origin='drive'""",
                         (source_id,fid))
-                    if prior and ((meta["drive_version"] is not None and prior["version"]!=meta["drive_version"]) or
+                    if prior and (meta["can_download"] is False or (meta["drive_version"] is not None and prior["version"]!=meta["drive_version"]) or
                                   (meta["sha256"] is not None and prior["fingerprint"]!=meta["sha256"])):
                         self.s.write("UPDATE sources SET active_revision=NULL WHERE id=?",(source_id,))
                         stale+=1
                         state,note="STALE","Pre-corpus revision conflicts with selected Drive metadata."
                 # Never retain active evidence after a new observed revision.
-                if old and (not _same_snapshot(old, meta) or meta["can_download"] is False):
+                if old and old["can_download"]==0 and meta["can_download"] is None:
+                    meta["can_download"]=False
+                active=self._raw_revision(old) if old and meta["sha256"] else None
+                if old and (not _same_snapshot(old, meta) or meta["can_download"] is False
+                            or (active and active["fingerprint"]!=meta["sha256"])):
                     self._invalidate(old, "Inventory indicates changed metadata or access.")
                     stale += 1
                     state, note = "STALE", "Inventory indicates changed metadata or access."
@@ -470,9 +516,23 @@ class Corpus:
     def _file(self, fid):
         fid = id_check(fid, "Drive file ID")
         row = self.s.one("SELECT * FROM corpus_files WHERE id=?", (fid,))
-        if not row or not self.s.one("SELECT 1 FROM corpus_members WHERE file_id=? AND present=1", (fid,)):
+        paths=self.s.all("SELECT root_id,parents FROM corpus_members WHERE file_id=? AND present=1 ORDER BY root_id",(fid,))
+        if not row or not paths:
             raise SourceGap("Select an inventoried file in an explicit root.")
-        return row
+        return {**row,"_paths":paths}
+
+    def _require_current(self, observed):
+        current=self._file(observed["id"])
+        if (current["can_download"]==0 or not _same_snapshot(current,observed)
+                or current["snapshot_key"]!=observed["snapshot_key"]
+                or current["_paths"]!=observed.get("_paths")
+                or current["observed_at"]!=observed["observed_at"]):
+            raise SourceGap("Catalog, scope or permission changed during extraction. Refresh inventory.")
+        return current
+
+    def _hash_conflict(self, f, meta):
+        active=self._raw_revision(f) if meta["sha256"] else None
+        return bool(active and active["fingerprint"]!=meta["sha256"])
 
     def _raw_revision(self, f):
         return self.s.one("SELECT r.* FROM sources s JOIN revisions r ON r.id=s.active_revision WHERE s.id=? AND s.origin='drive' AND s.original_id=?", (f["source_id"], f["id"]))
@@ -481,7 +541,8 @@ class Corpus:
         # A raw Store active revision, including a pre-corpus direct ingestion,
         # is not a corpus receipt. Bind eligibility to the observed snapshot.
         active=self._raw_revision(f)
-        if not active or f["state"]!="INDEXED_CANDIDATES":
+        if (not active or f["state"]!="INDEXED_CANDIDATES" or f["can_download"]==0
+                or f["sha256"] not in (None,active["fingerprint"])):
             return None
         rec=self.s.one("""SELECT 1 FROM corpus_jobs WHERE file_id=? AND snapshot_key=?
              AND revision_id=? AND fingerprint=? AND status='SUCCEEDED'""",
@@ -557,6 +618,7 @@ class Corpus:
     def _job(self, f, *, mode, page_start, page_end, options, retry):
         jid = stable_id("corpus-job", PARSER, f["id"], f["snapshot_key"], mode, page_start, page_end, options)
         with self.s.transaction():
+            f=self._require_current(f)
             row = self.s.one("SELECT * FROM corpus_jobs WHERE id=?", (jid,))
             if row and row["status"] == "SUCCEEDED":
                 rev = self._source_revision(f)
@@ -666,12 +728,10 @@ class Corpus:
         # receipt all commit under one BEGIN IMMEDIATE. Evidence cannot appear
         # active without a corresponding receipt if receipt write fails.
         with self.s.transaction():
-            current=self._file(f["id"])
+            current=self._require_current(f)
             job=self.s.one("SELECT * FROM corpus_jobs WHERE id=?",(jid,))
             if not job or job["status"]!="RUNNING" or job["attempts"]!=attempt:
                 raise SourceGap("Corpus job lease lost; results discarded.")
-            if not _same_snapshot(current,f) or current["snapshot_key"]!=f["snapshot_key"]:
-                raise SourceGap("Catalog changed during extraction; select fresh inventory.")
             if (job["file_id"],job["snapshot_key"],job["page_start"],job["page_end"])!=(f["id"],f["snapshot_key"],page_start,page_end):
                 raise SourceGap("Job receipt does not match selected physical window.")
             prior=self.s.one("""SELECT 1 FROM corpus_jobs WHERE file_id=? AND snapshot_key=?
@@ -725,7 +785,7 @@ class Corpus:
             in_scope=self._live_ancestry(service,f,meta)
         except Exception:
             in_scope=False
-        if meta["id"] != file_id or not _same_snapshot(f, meta) or meta["can_download"] is False or not in_scope:
+        if meta["id"] != file_id or not _same_snapshot(f, meta) or meta["can_download"] is False or self._hash_conflict(f,meta) or not in_scope:
             with self.s.transaction():
                 self._invalidate(f, "Live Drive metadata changed or access blocked.")
             raise SourceGap("Drive revision not part of current inventory; refresh first.")
@@ -757,7 +817,7 @@ class Corpus:
         if f["mime"].startswith(NATIVE_PREFIX) or f["can_download"] == 0:
             raise SourceGap("Native or non-downloadable item cannot masquerade as original binary.")
         after = _metadata(reviewed_metadata)
-        if after["id"] != file_id or not _same_snapshot(f, after) or after["can_download"] is False or not _strong_identity(after) or not self._recorded_parent_links(f,after):
+        if after["id"] != file_id or not _same_snapshot(f, after) or after["can_download"] is False or self._hash_conflict(f,after) or not _strong_identity(after) or not self._recorded_parent_links(f,after):
             with self.s.transaction():
                 self._invalidate(f, "Post-download metadata differs from inventory or identity uncertain.")
             raise SourceGap("Post-download metadata does not attest the selected snapshot.")
@@ -905,8 +965,10 @@ class Corpus:
             fingerprint=self._check_materialized_reader(f,after,reader)
             recovered_at=utc()
             with self.s.transaction():
-                current=self._file(file_id)
-                if not _same_snapshot(current,f) or current["snapshot_key"]!=f["snapshot_key"] or not self._recorded_parent_links(current,after):
+                current=self._require_current(f)
+                reader._unchanged()
+                if (not self._recorded_parent_links(current,after) or current["sha256"] not in (None,fingerprint)
+                        or current["md5"] not in (None,reader.md5)):
                     raise SourceGap("Recovery catalog/scope changed; refresh original before review.")
                 expected=f["drive_version"] or f"connector-snapshot:{f['snapshot_key']}"
                 source=self.s.one("SELECT * FROM sources WHERE id=? AND original_id=? AND origin='drive'",(f["source_id"],f["id"]))
@@ -953,7 +1015,7 @@ class Corpus:
                 # This intentionally requires exact snapshot identity; no upgrade of
                 # unknown revision on a metadata-only recheck.
                 ok = (meta["id"] == f["id"] and _same_snapshot(f,meta) and meta["can_download"] is not False
-                      and self._live_ancestry(service,f,meta))
+                      and f["can_download"]!=0 and not self._hash_conflict(f,meta) and self._live_ancestry(service,f,meta))
                 code = "METADATA_MATCH" if ok else "LIVE_METADATA_CHANGED"
             except Exception:
                 pass

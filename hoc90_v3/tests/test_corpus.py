@@ -359,3 +359,64 @@ class CorpusTests(unittest.TestCase):
         self.c.import_inventory(manifest([m]))
         with self.assertRaises(SourceGap):
             self.c.ingest_window(FakeService([m]),"doc")
+
+    def _index_synthetic(self, m, sid):
+        with patch("hoc90_v3.corpus.drive_packet",return_value=candidate_packet(sid,"pdf","12",b"test")):
+            self.c.ingest_window(FakeService([m]),"pdf",page_start=1,page_end=2)
+        self.assertEqual(self.c.eligible_scope(["root"]),[sid])
+
+    def test_inventory_revocation_during_parse_blocks_commit(self):
+        m,sid=self._seed_pdf()
+        def revoke(*args,**kwargs):
+            self.c.import_inventory(manifest([{**m,"can_download":False}]))
+            return candidate_packet(sid,"pdf","12",b"test")
+        with patch("hoc90_v3.corpus.drive_packet",side_effect=revoke), self.assertRaises(SourceGap):
+            self.c.ingest_window(FakeService([m]),"pdf",page_start=1,page_end=2)
+        self.c.import_inventory(manifest([m]))
+        self.assertEqual(self.c._file("pdf")["can_download"],0)
+        self.assertFalse(self.c.eligible_scope(["root"]))
+        self.assertFalse(self.s.all("SELECT * FROM evidence"))
+
+    def test_new_digest_disproves_active_bytes(self):
+        m,sid=self._seed_pdf()
+        self._index_synthetic(m,sid)
+        self.c.import_inventory(manifest([{**m,"sha256_checksum":"a"*64}]))
+        self.assertFalse(self.c.eligible_scope(["root"]))
+        self.assertIsNone(self.c._raw_revision(self.c._file("pdf")))
+
+    def test_direct_move_invalidates_old_root_without_rescanning_it(self):
+        from hoc90_v3.gpt_context import build_context
+        m,sid=self._seed_pdf()
+        self._index_synthetic(m,sid)
+        self.c.import_inventory(manifest([{**m,"parent_ids":["other"]}],root="other"))
+        self.assertFalse(build_context(self.s,{"roots":["root"],"goal":"glomerular"})["evidence"])
+        self.assertEqual(self.c.eligible_scope(["other"]),[sid])
+
+    def test_folder_move_and_nested_root_disappearance(self):
+        folder=item("nested",mime=FOLDER)
+        sub=item("sub",mime=FOLDER,parents=["nested"])
+        leaf=item("leaf",parents=["sub"])
+        self.c.import_inventory(manifest([folder,sub,leaf]))
+        self.c.import_inventory(manifest([{**folder,"parent_ids":["other"]},sub,leaf],root="other"))
+        self.assertFalse(self.c._member_rows(["root"]))
+        self.assertEqual(len(self.c._member_rows(["other"])),1)
+        self.c.import_inventory(manifest([],root="nested"))
+        self.assertFalse(self.c._member_rows(["other"]))
+
+    def test_revoked_during_explicit_restoration(self):
+        data=b"synthetic"
+        m=item("doc","notes.txt",data=data)
+        self.c.import_inventory(manifest([m]))
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"notes.txt"
+            path.write_bytes(data)
+            first=self.c.import_materialized("doc",path,reviewed_metadata=m)
+            self.c.verify_sources(FakeService([]),[first["source_id"]])
+            original=self.c._check_materialized_reader
+            def revoke(*args):
+                fingerprint=original(*args)
+                self.c.import_inventory(manifest([{**m,"can_download":False}]))
+                return fingerprint
+            with patch.object(self.c,"_check_materialized_reader",side_effect=revoke), self.assertRaises(SourceGap):
+                self.c.restore_materialized_snapshot("doc",path,reviewed_metadata=m,reviewer="test",note="test")
+            self.assertFalse(self.c.eligible_scope(["root"]))
