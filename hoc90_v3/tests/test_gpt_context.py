@@ -85,6 +85,18 @@ class ContextTests(unittest.TestCase):
 
 
 class NavigationTests(unittest.TestCase):
+    def test_bibliography_is_demoted_not_erased(self):
+        from hoc90_v3.navigation import likely_references, SCHEMA
+        self.assertTrue(likely_references("\n".join(f"{i}. Author {2000+i}" for i in range(10))))
+        self.assertFalse(likely_references("2018, 2019, 2020"))
+        src=dict(sha256="test",source_id="test",url=None,title="Demo",modified_time=None,
+                 sparse_pages=[],likely_reference_pages=[1])
+        index={"schema":SCHEMA,"sources":[src],"concepts":[
+            {"aliases":["knee"],"pages":[[0,1,24],[0,2,1]]}]}
+        hits=lookup(index,"knee")["references"]
+        self.assertEqual([h["physical_page"] for h in hits],[2,1])
+        self.assertTrue(hits[1]["likely_references"])
+
     def test_malformed_bookmark_and_printed_label(self):
         class Doc:
             page_count=3

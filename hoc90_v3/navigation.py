@@ -40,6 +40,12 @@ class Lexicon:
         return counts
 
 
+def likely_references(text):
+    """Conservative page-level hint. A match only lowers rank, never erases a page."""
+    return (len(re.findall(r"\b(?:19|20)\d{2}\b", text)) >= 8 and
+            len(re.findall(r"(?m)^\s*\d{1,4}\.\s*", text)) >= 6)
+
+
 def outline_tokens(doc):
     """Optional bag of bookmark words by physical destination. No prose or order."""
     from .pdf_native import outline_pages
@@ -69,6 +75,7 @@ def index_pdf(path, before, after, root, lexicon, *, on_window=None):
     text_pages=set()
     gap_windows=[]
     short=set()
+    bibliography=set()
     blocks=0
     with LocalMaterial(Path(path),"navigation") as reader:
         if (reader.page_count is None or reader.fingerprint!=before["sha256_checksum"]
@@ -88,16 +95,19 @@ def index_pdf(path, before, after, root, lexicon, *, on_window=None):
             if (coverage["page_start"],coverage["page_end"],coverage["page_count"])!=(start,end,n):
                 raise ValueError("Window identity changed.")
             lengths=Counter()
+            page_blocks=defaultdict(list)
             for b in packet["blocks"]:
                 p=b["locator"]["page"]
                 if not start<=p<=end:
                     raise ValueError("Out of window locator.")
                 text_pages.add(p)
+                page_blocks[p].append(b["text"])
                 lengths[p]+=len(b["text"].strip())
                 counts=lexicon.hits(b["text"])
                 if counts:
                     by_page[p].update(counts)
                 blocks+=1
+            bibliography.update(p for p,rows in page_blocks.items() if likely_references("\n".join(rows)))
             short.update(p for p,size in lengths.items() if size<60)
             if on_window is not None:
                 on_window(packet)
@@ -109,6 +119,7 @@ def index_pdf(path, before, after, root, lexicon, *, on_window=None):
             "title":before["title"],"url":before.get("display_url"),"parser":parser,
             "lexicon_hash":lexicon.version,"pages":n,"pages_with_text":len(text_pages),
             "empty_pages":sorted(set(range(1,n+1))-text_pages),"sparse_pages":sorted(short),
+            "likely_reference_pages":sorted(bibliography),
             "empty_windows":gap_windows,"blocks":blocks,"outline_tokens":outline,
             "hits":{str(p):{str(k):v for k,v in counts.items()} for p,counts in sorted(by_page.items())},
             "status":"CANDIDATE_PAGE_HINTS_ONLY"}
@@ -157,6 +168,7 @@ def assemble(manifest, records, *, lexicon=None, allow_partial=False):
             for word in sorted(set(words)):
                 bookmarks[word].append([number,int(page)])
         document["url"]=expected[fid]["display_url"]
+        document["likely_reference_pages"]=row.get("likely_reference_pages",[])
         document["key"]=number
         sources.append(document)
         for page,hits in row["hits"].items():
@@ -195,7 +207,7 @@ def lookup(index,query,*,limit=8):
     def key(pair):
         (doc,p),hits=pair
         s=index["sources"][doc]
-        return (-len(hits),p in s["sparse_pages"],-sum(min(12,n) for n in hits.values()),doc,p)
+        return (p in s.get("likely_reference_pages",[]),-len(hits),p in s["sparse_pages"],-sum(min(12,n) for n in hits.values()),doc,p)
     chosen=[]; later=[]; seen=set(); seen_pages=set()
     for (doc,p),hits in sorted(counts.items(),key=key):
         s=index["sources"][doc]
@@ -210,11 +222,13 @@ def lookup(index,query,*,limit=8):
         chosen.append((doc,p,hits))
         if len(chosen)>=limit:
             break
-    top=sorted(chosen+later,key=lambda x:(-len(x[2]),x in later))[:limit]
+    top=sorted(chosen+later,key=lambda x:(
+        x[1] in index["sources"][x[0]].get("likely_reference_pages",[]),-len(x[2]),x in later))[:limit]
     refs=[]
     for doc,p,hits in top:
         s=index["sources"][doc]
         refs.append({**{k:s[k] for k in ("source_id","title","url","sha256","modified_time")},
+                     "likely_references":p in s.get("likely_reference_pages",[]),
                      "physical_page":p,"matches":hits,"sparse":p in s["sparse_pages"]})
     auxiliary=[]
     # Bookmark destinations and OCR of image headers are weaker than body

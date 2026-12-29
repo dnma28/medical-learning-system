@@ -56,3 +56,11 @@ python -m hoc90_v3 --db "$P/v3.sqlite" gpt-context "$P/request.json" --out "$P/l
 Gói ngữ cảnh giữ nguyên khối và vị trí trong ngân sách ký tự. Xem phần bỏ qua
 do giới hạn, đối chiếu bản gốc và phân biệt thuật ngữ chung với quan hệ nhân quả.
 Các lệnh này không cấp điểm, không ghi đánh giá nguồn và không gửi dữ liệu cho GPT.
+
+## Kiểm tra danh mục tài liệu tham khảo
+
+Một số trang trích dẫn có mật độ thuật ngữ cao. Chỉ mục hạ thứ hạng của trang
+có ít nhất tám lần xuất hiện năm trong khoảng 1900–2099 và ít nhất sáu dòng
+mở đầu bằng số thứ tự kèm dấu chấm. Cờ `likely_references` là ước lượng. Trang
+vẫn được giữ để tìm công trình gốc. Kiểm tra nội dung thực tế vì cách đánh số
+khác có thể bị bỏ sót, còn bảng dữ liệu lịch sử có thể bị gắn cờ nhầm.
