@@ -9,6 +9,8 @@ import sys
 from .learning import Learning, validate_handoff
 from .materials import drive_inventory, drive_packet, drive_service, inventory_local, local_packet
 from .store import Store, private_path
+from .corpus import Corpus
+from .gpt_context import build_context, catalog_for_gpt
 
 def load(path):
     p=Path(path)
@@ -22,12 +24,16 @@ def private_save(path, data):
     p.parent.mkdir(parents=True,exist_ok=True)
     fd=os.open(p, os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,"w",encoding="utf-8") as f:
-        f.write(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+        f.write(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n")
 
 def parser():
     p=argparse.ArgumentParser(description="HỌC90 v3 private local learning engine (alpha)")
     p.add_argument("--db",help="Explicit private v3-only SQLite path (outside Git)")
     sub=p.add_subparsers(dest="command",required=True)
+    a=sub.add_parser("nav-index"); a.add_argument("file",type=Path); a.add_argument("before"); a.add_argument("after"); a.add_argument("--root",required=True); a.add_argument("--out",required=True)
+    a=sub.add_parser("nav-assemble"); a.add_argument("manifest"); a.add_argument("shards",nargs="+"); a.add_argument("--out",required=True)
+    a.add_argument("--allow-partial",action="store_true",help="Report missing PDFs explicitly")
+    a=sub.add_parser("nav-search"); a.add_argument("index"); a.add_argument("query"); a.add_argument("--limit",type=int,default=8)
     a=sub.add_parser("inventory-local"); a.add_argument("folder",type=Path); a.add_argument("--max-items",type=int,default=2000)
     a=sub.add_parser("inventory-drive"); a.add_argument("folder_id"); a.add_argument("--max-items",type=int,default=2000)
     for command in ("ingest-local","ingest-drive"):
@@ -35,11 +41,29 @@ def parser():
         a.add_argument("file",type=Path if command=="ingest-local" else str)
         a.add_argument("--source-id",required=True); a.add_argument("--page-start",type=int); a.add_argument("--page-end",type=int)
         a.add_argument("--replace",action="store_true")
+        a.add_argument("--pdf-ocr",action="store_true")
+        a.add_argument("--ocr-language",default="eng")
+        a.add_argument("--pdf-visuals",action="store_true")
     a=sub.add_parser("ingest-packet"); a.add_argument("packet"); a.add_argument("--replace",action="store_true")
     a=sub.add_parser("catalog")
     a=sub.add_parser("search"); a.add_argument("query"); a.add_argument("--scope",nargs="+",required=True); a.add_argument("--limit",type=int,default=8)
+    a.add_argument("--strategy",choices=["legacy","balanced","hybrid"],default="balanced")
+    a.add_argument("--vector-index"); a.add_argument("--query-vector")
+    a=sub.add_parser("suggest-links"); a.add_argument("query"); a.add_argument("--scope",nargs="+",required=True); a.add_argument("--limit",type=int,default=12)
     a=sub.add_parser("explore"); a.add_argument("request",help="JSON with scope and 1-6 named lens/query pairs")
-    a=sub.add_parser("evaluate"); a.add_argument("gold"); a.add_argument("--k",type=int,default=5)
+    a=sub.add_parser("evaluate"); a.add_argument("gold"); a.add_argument("--k",type=int,default=5); a.add_argument("--strategy",choices=["legacy","balanced"],default="balanced"); a.add_argument("--compare",action="store_true")
+    a=sub.add_parser("corpus-import"); a.add_argument("manifest")
+    a=sub.add_parser("corpus-sync"); a.add_argument("--roots",nargs="+",required=True); a.add_argument("--max-items",type=int,default=10000)
+    for command in ("corpus-status","corpus-links","gpt-catalog"):
+        a=sub.add_parser(command); a.add_argument("--roots",nargs="+",required=True)
+        if command=="corpus-status": a.add_argument("--detail",action="store_true")
+        if command=="gpt-catalog": a.add_argument("--out"); a.add_argument("--offset",type=int,default=0); a.add_argument("--limit",type=int,default=100)
+    a=sub.add_parser("corpus-plan"); a.add_argument("query"); a.add_argument("--roots",nargs="+",required=True); a.add_argument("--limit",type=int,default=8)
+    a=sub.add_parser("corpus-ingest-drive"); a.add_argument("file_id"); a.add_argument("--page-start",type=int); a.add_argument("--page-end",type=int); a.add_argument("--retry",action="store_true"); a.add_argument("--replace",action="store_true"); a.add_argument("--pdf-ocr",action="store_true"); a.add_argument("--ocr-language",default="eng"); a.add_argument("--pdf-visuals",action="store_true")
+    a=sub.add_parser("corpus-ingest-local"); a.add_argument("file_id"); a.add_argument("path",type=Path); a.add_argument("metadata",help="Fresh exact post-download connector metadata JSON"); a.add_argument("--page-start",type=int); a.add_argument("--page-end",type=int); a.add_argument("--windows",help="Private JSON list of <=100-page windows"); a.add_argument("--retry",action="store_true"); a.add_argument("--replace",action="store_true"); a.add_argument("--pdf-ocr",action="store_true"); a.add_argument("--ocr-language",default="eng"); a.add_argument("--pdf-visuals",action="store_true")
+    a=sub.add_parser("corpus-verify"); a.add_argument("--scope",nargs="+",required=True)
+    a=sub.add_parser("corpus-hint"); a.add_argument("request",help="JSON with file_id, label, page_start/end, map_id, map_locator")
+    a=sub.add_parser("gpt-context"); a.add_argument("request",help="Private JSON: goal, roots, lenses, evidence_char_budget"); a.add_argument("--out")
     a=sub.add_parser("evidence"); a.add_argument("evidence_id")
     a=sub.add_parser("review"); a.add_argument("evidence_id"); a.add_argument("--status",choices=["LOCATOR_VERIFIED","REVIEW_REQUIRED"],required=True)
     a.add_argument("--reviewer",required=True); a.add_argument("--note",required=True)
@@ -87,6 +111,15 @@ def explore(store, request):
 
 def run(a):
     c=a.command
+    if c.startswith("nav-"):
+        from .navigation import Lexicon, assemble, index_pdf, lookup
+        if c=="nav-search": return lookup(load(a.index),a.query,limit=a.limit)
+        if c=="nav-index":
+            data=index_pdf(a.file,load(a.before),load(a.after),a.root,Lexicon())
+        else:
+            data=assemble(load(a.manifest),[load(f) for f in a.shards],allow_partial=a.allow_partial)
+        private_save(a.out,data)
+        return {"status":"PRIVATE_NAVIGATION_SAVED","path":a.out,"schema":data["schema"]}
     if c=="inventory-local":
         return {"status":"INVENTORY_ONLY","files":inventory_local(a.folder,a.max_items)}
     if c=="inventory-drive":
@@ -99,17 +132,47 @@ def run(a):
     l=Learning(s)
     try:
         if c=="ingest-local":
-            return s.ingest(local_packet(a.file,a.source_id,page_start=a.page_start,page_end=a.page_end),replace=a.replace)
+            return s.ingest(local_packet(a.file,a.source_id,page_start=a.page_start,page_end=a.page_end,pdf_ocr=a.pdf_ocr,ocr_language=a.ocr_language,pdf_visuals=a.pdf_visuals),replace=a.replace)
         if c=="ingest-drive":
-            return s.ingest(drive_packet(drive_service(),a.file,a.source_id,page_start=a.page_start,page_end=a.page_end),replace=a.replace)
+            return s.ingest(drive_packet(drive_service(),a.file,a.source_id,page_start=a.page_start,page_end=a.page_end,pdf_ocr=a.pdf_ocr,ocr_language=a.ocr_language,pdf_visuals=a.pdf_visuals),replace=a.replace)
         if c=="ingest-packet": return s.ingest(load(a.packet),replace=a.replace)
         if c=="catalog":
             return s.all("SELECT s.id,s.origin,s.original_id,r.id AS revision_id,r.title,r.version,r.fingerprint_kind,r.fingerprint FROM sources s JOIN revisions r ON r.id=s.active_revision ORDER BY s.id")
-        if c=="search": return s.search(a.query,a.scope,limit=a.limit)
+        if c=="search":
+            from .retrieval import LocalVectorIndex
+            if bool(a.vector_index)!=bool(a.query_vector):
+                raise ValueError("Provide both local vector index and query vector, or neither.")
+            provider=LocalVectorIndex(load(a.vector_index)) if a.vector_index else None
+            vector=load(a.query_vector) if a.query_vector else None
+            return s.search(a.query,a.scope,limit=a.limit,strategy=a.strategy,query_vector=vector,vector_provider=provider)
+        if c=="suggest-links": return s.suggest_links(a.query,a.scope,limit=a.limit)
         if c=="explore": return explore(s,load(a.request))
         if c=="evaluate":
-            from .evaluation import evaluate
-            return evaluate(s,load(a.gold),a.k)
+            from .evaluation import evaluate,compare
+            return compare(s,load(a.gold),a.k) if a.compare else evaluate(s,load(a.gold),a.k,strategy=a.strategy)
+        if c.startswith("corpus-") or c in ("gpt-context","gpt-catalog"):
+            corpus=Corpus(s)
+            if c=="corpus-import": return corpus.import_inventory(load(a.manifest))
+            if c=="corpus-sync": return corpus.sync_inventory(drive_service(),a.roots,max_items=a.max_items)
+            if c=="corpus-status": return corpus.status(a.roots,detail=a.detail)
+            if c=="corpus-links": return corpus.links(a.roots)
+            if c=="corpus-plan": return corpus.plan(a.query,a.roots,limit=a.limit)
+            if c=="corpus-verify": return corpus.verify_sources(drive_service(),a.scope)
+            if c=="corpus-hint": return corpus.add_hint(**load(a.request))
+            if c in ("corpus-ingest-local","corpus-ingest-drive"):
+                options={"pdf_ocr":a.pdf_ocr,"ocr_language":a.ocr_language,"pdf_visuals":a.pdf_visuals}
+                if c=="corpus-ingest-drive":
+                    return corpus.ingest_window(drive_service(),a.file_id,page_start=a.page_start,page_end=a.page_end,retry=a.retry,replace=a.replace,parser_options=options)
+                if a.windows:
+                    if a.page_start is not None or a.page_end is not None:
+                        raise ValueError("Choose one page range or a window-list, not both.")
+                    return corpus.import_materialized_windows(a.file_id,a.path,windows=load(a.windows),reviewed_metadata=load(a.metadata),retry=a.retry,replace=a.replace,parser_options=options)
+                return corpus.import_materialized(a.file_id,a.path,page_start=a.page_start,page_end=a.page_end,reviewed_metadata=load(a.metadata),retry=a.retry,replace=a.replace,parser_options=options)
+            data=build_context(s,load(a.request)) if c=="gpt-context" else catalog_for_gpt(s,a.roots,offset=a.offset,limit=a.limit)
+            if a.out:
+                private_save(a.out,data)
+                return {"status":"PRIVATE_PACKET_SAVED","path":a.out,"schema":data["schema"]}
+            return data
         if c=="evidence": return s.evidence(a.evidence_id)
         if c=="review": return s.review(a.evidence_id,a.status,a.reviewer,a.note)
         if c=="concept": return s.add_concept(a.id,a.vi,a.en,a.domain)
@@ -139,7 +202,7 @@ def run(a):
 
 def main():
     try:
-        print(json.dumps(run(parser().parse_args()),ensure_ascii=False,indent=2))
+        print(json.dumps(run(parser().parse_args()),ensure_ascii=False,separators=(",",":")))
     except (ValueError,KeyError,TypeError,OSError) as e:
         print(json.dumps({"status":"BLOCKED","reason":str(e)},ensure_ascii=False),file=sys.stderr)
         return 2

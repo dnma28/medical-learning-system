@@ -21,9 +21,11 @@ def xml(z,name):
     if info.file_size>MAX_XML:
         raise ValueError("Oversized OOXML component; select a smaller source.")
     data=z.read(info)
-    if b"<!DOCTYPE" in data.upper():
-        raise ValueError("OOXML DTD not supported.")
-    return ET.fromstring(data)
+    # Parse only bounded UTF-8 XML, not an encoding trick hiding a DTD.
+    text = data.decode("utf-8-sig")
+    if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper() or "\x00" in text:
+        raise ValueError("OOXML DTD/ENTITY/unsupported encoding not supported.")
+    return ET.fromstring(text)
 
 def related(z,part):
     base=posixpath.dirname(part)
@@ -49,7 +51,9 @@ def word(z,split):
     blocks=[]
     # Paragraph ordinal is within the document body, not a printed page.
     for i,p in enumerate(body.iter(W+"p"),1):
-        text="".join(t.text or "" for t in p.iter(W+"t"))
+        # Tabs and explicit line breaks are source structure, not arbitrary whitespace.
+        text="".join((t.text or "") if t.tag==W+"t" else "\t" if t.tag==W+"tab" else
+                    "\n" if t.tag in (W+"br",W+"cr") else "" for t in p.iter())
         blocks.extend(split(text,{"type":"doc_section","section":"main body (XML paragraph ordinal)","paragraph":i}))
     return blocks
 
@@ -67,7 +71,8 @@ def slides(z,split):
         node=xml(z,path)
         # Separate paragraphs rather than inventing visual reading order.
         for i,para in enumerate(node.iter(A+"p"),1):
-            text="".join(t.text or "" for t in para.iter(A+"t"))
+            text="".join((t.text or "") if t.tag==A+"t" else "\n" if t.tag==A+"br"
+                         else "" for t in para.iter())
             blocks.extend(split(text,{"type":"slide","slide":ordinal,"paragraph":i}))
     return blocks
 
@@ -95,7 +100,11 @@ def workbook(z,split):
             value=cell.findtext(S+"v","")
             t=cell.get("t","n")
             if t=="s":
-                try: value=shared[int(value)]
+                try:
+                    index=int(value)
+                    if index<0 or index>=len(shared):
+                        raise IndexError("Shared string outside original list.")
+                    value=shared[index]
                 except (IndexError,ValueError) as e: raise ValueError("Unresolved shared string.") from e
             elif t=="inlineStr":
                 value="".join(x.text or "" for x in cell.iter(S+"t"))
@@ -116,7 +125,7 @@ def read_ooxml(data,ext,split):
         raise ValueError("Only non-macro OOXML formats supported.")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         infos=z.infolist()
-        if len(infos)>10000 or sum(i.file_size for i in infos)>80*1024*1024:
+        if len(infos)>10000 or sum(i.file_size for i in infos)>80*1024*1024 or any(i.flag_bits&1 for i in infos):
             raise ValueError("Oversized OOXML archive.")
         if len({i.filename for i in infos})!=len(infos):
             raise ValueError("Duplicate OOXML members.")

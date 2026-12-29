@@ -1,7 +1,7 @@
 """Private SQLite evidence catalog and local learner state. Never opens legacy MLS DBs."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -177,8 +177,14 @@ class Store:
     def write(self, sql, args=()):
         return self.db.execute(sql, args)
 
-    def ingest(self, packet: dict, *, replace=False) -> dict:
-        """Atomically add bounded chunks. Explicit replacement invalidates old retrieval."""
+    def ingest(self, packet: dict, *, replace=False, within_transaction=False) -> dict:
+        """Add bounded chunks atomically, or within a caller-owned receipt transaction.
+
+        With within_transaction=True the caller owns commit/rollback and must
+        abort the outer transaction on any error, including receipt failures.
+        """
+        if within_transaction and not self.db.in_transaction:
+            raise ValueError("within_transaction requires an active outer transaction.")
         sid = id_check(packet.get("source_id"), "source_id")
         origin = packet.get("origin")
         if origin not in ("local","drive","connector","web"):
@@ -200,7 +206,7 @@ class Store:
             raise ValueError("Provide a nonempty, bounded evidence block list.")
         rid = stable_id(sid, version, fingerprint, fk, parser)
         added = 0
-        with self.transaction():
+        with (nullcontext() if within_transaction else self.transaction()):
             previous = self.one("SELECT * FROM sources WHERE id=?", (sid,))
             if previous and (previous["origin"],previous["original_id"]) != (origin,oid):
                 raise ValueError("Source identity collision; choose a distinct source ID.")
@@ -277,7 +283,24 @@ class Store:
             result.append(item)
         return result
 
-    def search(self, query, scope, *, limit=8, terms=None):
+    def search(self, query, scope, *, limit=8, terms=None, strategy="balanced",
+               query_vector=None, vector_provider=None):
+        """Retrieve bounded active-revision candidates, not validated knowledge."""
+        if strategy == "legacy":
+            if query_vector is not None or vector_provider is not None:
+                raise ValueError("Legacy retrieval does not use vectors.")
+            return self._legacy_search(query,scope,limit=limit,terms=terms)
+        from .retrieval import balanced_search
+        return balanced_search(self,query,scope,limit=limit,terms=terms,strategy=strategy,
+                               query_vector=query_vector,vector_provider=vector_provider)
+
+    def suggest_links(self, query, scope, *, limit=12, terms=None):
+        """Return evidence-backed lexical overlap hints; never mutate the graph."""
+        from .retrieval import cross_source_candidates
+        return cross_source_candidates(self,query,scope,limit=limit,terms=terms)
+
+    def _legacy_search(self, query, scope, *, limit=8, terms=None):
+        """Frozen v3 alpha ranking for regression comparison."""
         query = nonempty(query,"query",2000)
         if not isinstance(scope,list) or not scope or len(scope)>2000:
             raise ValueError("Select explicit indexed source IDs.")
@@ -288,7 +311,7 @@ class Store:
         words = [w for w in normalized.split() if w not in stop]
         expansions = []
         if terms is None:
-            terms = json.loads(Path(__file__).with_name("terms.json").read_text(encoding="utf-8"))
+            terms = json.loads(Path(__file__).with_name("terms_legacy.json").read_text(encoding="utf-8"))
         for group in terms:
             aliases = [normalize(a) for a in group]
             if any(f" {a} " in f" {normalized} " for a in aliases if a):

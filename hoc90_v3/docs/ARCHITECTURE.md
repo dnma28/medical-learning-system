@@ -45,13 +45,13 @@ flowchart TD
 | Giai đoạn | Deliverable/tiêu chí | Trạng thái |
 |---|---|---|
 | 1 Tutor chat-first | Test một bài có kiểm nguồn, dừng/tiếp tục đúng câu, người học tự giải thích | implemented; learner validation pending |
-| 2 Corpus | Inventory scoped Drive; PDF/OOXML và packet; Việt–Anh/multi-lens; benchmark relevance | local implementation; real Drive/benchmark pending |
+| 2 Corpus | Inventory scoped Drive; PDF/OOXML và packet; Việt–Anh/multi-lens; benchmark relevance | Inventory, receipts, private page navigation, bounded GPT packets and reproducible synthetic benchmark implemented. Independent relevance assessment pending |
 | 3 Learner | SQLite riêng, rubric, error, due, private handoff | local implementation; learner validation pending |
 | 4 Graph | Pedagogical DAG + medical candidate graph; các liên kết dựa trên nguồn | local implementation; no canonical promotion |
 | 5 Clinical education | Workflow ca giả lập; stale/current validity gates; rubric transfer | protocol and basic gate; no clinical validation |
 | 6 GPT↔backend | Read-only retrieval API và ghi event có auth, idempotency, optimistic revisions | planned; require safe deployment |
 | 7 Production | v3-only Supabase schema, RLS, least privilege, versioned migrations, backups, retention | planned; no legacy/prod writes |
-| 8 Optimization | FSRS, OCR, vector/hybrid, ranking rerank, graph traversal | measure unmet need before implementation |
+| 8 Optimization | FSRS, OCR, vector/hybrid, ranking rerank, graph traversal | Local OCR, reranking and optional supplied vectors implemented. FSRS, embedding models and graph traversal pending |
 
 Điều kiện production: độc lập review đúng commit, unit and integration CI, sandbox
 DB v3 mới, no learner data real trong thử nghiệm, security test scope, readback

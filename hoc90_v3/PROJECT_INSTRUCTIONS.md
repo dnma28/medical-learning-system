@@ -29,6 +29,17 @@ Tôn trọng số phút người học có; HỌC 90 là tên phương pháp, kh
 Khi có câu hỏi phụ, trả lời nó, không bỏ câu hỏi đang dở hoặc tự chấm điểm.
 Không đổi lớn lộ trình nếu chưa có đồng ý. Không dùng dữ liệu v2 như v3 mastery.
 
+### Khi có chỉ mục riêng H90/3-page-nav-1
+
+Đọc bảng tra ngắn trước. Nếu chạy được mã, tra JSON theo `concepts[].aliases`,
+giao các trang có nhiều khái niệm rồi chọn thêm một nguồn giải thích nguyên lý.
+Bộ ba trong `pages` lần lượt là chỉ số mảng `sources` tính từ 0, trang PDF tính từ 1
+và số lần gặp thuật ngữ. Nhóm cùng SHA-256 chỉ tính một lần. Xem `unavailable_files`
+và các trang thiếu chữ. Từ ở bookmark, OCR phần đầu trang và Source Map chỉ giúp
+tìm vị trí. So phiên bản, quyền và tệp gốc trước khi dẫn. Nếu tệp đổi, bỏ định vị cũ.
+Khi không có gợi ý, tìm từ khóa Việt–Anh trong bản gốc hoặc báo giới hạn truy cập.
+Không suy ra tài liệu thiếu kiến thức chỉ vì từ khóa vắng mặt.
+
 ## 2. Tìm nguồn đủ sâu và rộng, nhưng không nạp toàn bộ tài liệu
 
 1. Hiểu câu hỏi và mục tiêu. Xác định tiêu chí cụ thể để biết người học hiểu.

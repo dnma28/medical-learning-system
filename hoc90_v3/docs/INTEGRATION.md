@@ -15,6 +15,10 @@ Runtime chỉ là lựa chọn bổ trợ khi MCP/API hoặc môi trường ch�
 kết nối rõ ràng. Hiện **không có live API, custom GPT Action hay sync Supabase**.
 Không tuyên bố DB đã lưu nếu không có kết quả CLI/API và readback.
 
+Xem [hướng dẫn tra trang](NAVIGATION.md) cho `nav-search`, `gpt-catalog` và
+`gpt-context`. Dùng [quy trình kho riêng](DRIVE_CORPUS.md) để kiểm kê, cập nhật
+và kiểm tra phạm vi tệp giữa các phiên.
+
 ## Cài đặt, đọc nguồn
 
 - Core: Python 3.10+ có FTS5; không cài thêm dependency.
@@ -27,16 +31,16 @@ Không tuyên bố DB đã lưu nếu không có kết quả CLI/API và readbac
 - `ingest-local <file> --source-id ...`: file chỉ định; PDF đọc mặc định tối đa 20
   trang từ trang 1, dùng `--page-start 25 --page-end 45` để bổ sung cửa sổ.
 - `ingest-drive <file_id> --source-id ...`: chỉ file ID người học chỉ định, xác
-  minh metadata trước/sau và bytes. Download giới hạn 40 MiB; PDF local lớn hơn
-  đọc file-backed có SHA-256 streaming (tối đa 2 GiB). Text/Office 40 MiB; PDF
+  minh metadata trước/sau và bytes. Drive API riêng hỗ trợ tải PDF lớn theo từng phần
+  ra tệp tạm và kiểm tra SHA-256 (tối đa 2 GiB). Giới hạn của trình kết nối chat có thể thấp hơn. Text/Office 40 MiB; PDF
   window tối đa 100 trang. Không đọc toàn Drive bằng một lệnh.
 - `--replace` cần thiết khi revision thật thay đổi; collision không tự hòa giải.
   Đoạn cũ vẫn được giữ nhưng không còn hợp lệ để hỏi hoặc chấm. Bổ sung window
   đúng revision không cần replace. Tự động nhận ra Drive đã đổi phiên bản giữa
   hai lượt chat chưa có: tutor phải kiểm metadata bản gốc trước dùng.
 - DOCX/PPTX/XLSX đọc text đoạn/slide theo presentation order/cell nguyên giá trị
-  và công thức lưu sẵn, không thực thi. Không bịa trang Word, không OCR hoặc
-  suy luận từ layout trích xuất. Scan, Google Docs/Slides/Sheets, EPUB, ảnh,
+  và công thức lưu sẵn, không thực thi. Không bịa trang Word, không suy luận từ layout trích xuất. PDF có tùy chọn
+  `--pdf-ocr` và `--pdf-visuals`. EPUB/HTML đọc văn bản theo cấu trúc. Google Docs/Slides/Sheets, ảnh,
   audio/video dùng connector hoặc original-inspection packet. Nếu không đọc
   được thì SOURCE_GAP. Không xử lý macro hoặc chạy file.
 

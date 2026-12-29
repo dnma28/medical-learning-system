@@ -1,6 +1,6 @@
 # HỌC 90 v3 · Medical Learning OS
 
-**3.0.0-alpha.1 — GPT-first, learner-first, source-grounded.**
+**3.0.0-alpha.2 — GPT-first, learner-first, source-grounded.**
 
 Phiên bản thử nghiệm cách ly trong `hoc90_v3/` trên nhánh
 `feat/hoc90-v3-gpt-first`. Không sửa MLS v0.10.1, chương trình đã duyệt, KG v5,
@@ -22,6 +22,22 @@ cũ không thuộc alpha. Không cần chờ 16 giáo trình.
 mỗi lượt. [Architecture/roadmap](docs/ARCHITECTURE.md) mô tả phần đã chạy và phần
 chưa triển khai; [Integration](docs/INTEGRATION.md) hướng dẫn backend/nguồn riêng;
 [Evaluation](docs/EVALUATION.md) là kế hoạch nghiệm thu.
+
+## Tra cứu theo trang và đối chiếu nhiều nguồn
+
+Nếu có bộ chỉ mục riêng, thêm hướng dẫn gia sư và chỉ mục trang vào Project riêng.
+GPT có thể dùng bảng tra Markdown kể cả khi không chạy Python. Khi có môi trường
+chạy mã, thử truy vấn nhiều khái niệm sau ở thư mục gốc của repo.
+
+```bash
+python -m hoc90_v3 nav-search "$HOME/h90-private/HOC90_v3_Chi_muc_trang.json" "lọc cầu thận áp suất thẩm thấu" --limit 4
+```
+
+Đọc [cách tạo chỉ mục và gói GPT](docs/NAVIGATION.md),
+[quy trình Drive](docs/DRIVE_CORPUS.md), [bộ đọc](docs/DOCUMENT_PARSING.md)
+và [đánh giá truy xuất](docs/RETRIEVAL_V3.md).
+Kiểm tra quyền và mở trang gốc trước khi dùng làm dẫn chứng. Chỉ mục tĩnh
+không tự cập nhật khi đổi tệp.
 
 ## Chạy runtime cục bộ
 
@@ -51,16 +67,15 @@ Các lệnh tiếp theo và packet JSON được giải thích tại [Integratio
 | GPT tutor | Hướng dẫn vận hành độc lập, điều phối What/Why/How/When, top-down/bottom-up |
 | Evidence engine | Metadata/cửa sổ đọc, version fingerprint, định vị, candidate/review/stale |
 | Truy xuất | SQLite FTS5, chuẩn hóa dấu Việt, từ đồng nghĩa Việt–Anh mở rộng, 1–6 lăng kính |
-| Nguồn | TXT/MD/CSV/TSV/JSONL; PDF tùy PyMuPDF; DOCX/PPTX/XLSX text/cells; packet đa định dạng |
+| Nguồn | Văn bản, HTML/EPUB, DOCX/PPTX/XLSX, PDF với PyMuPDF, OCR và vùng hình/bảng tùy chọn |
 | Drive | API chỉ đọc trên folder/file cụ thể, cần credential người dùng; connector chat là lựa chọn khác |
 | Mạng tri thức | Khái niệm, tiên quyết không vòng, quan hệ y khoa ở trạng thái ứng viên; không auto-promote |
 | Learner | Câu hỏi chính xác, nhánh/điểm quay về, lời gợi ý, câu trả lời, rubric M0–M7, lỗi thật, lịch ôn |
 | Bộ nhớ | SQLite v3 riêng, event bất biến, private snapshot H90/3 và readback |
 | Đánh giá | Kiểm thử giả lập + CLI retrieval gold evaluation; không hàm ý hiệu quả học thật |
-| Chưa triển khai | Production DB/API/cloud, FSRS, OCR/transcript tự động, embedding/vector, xác minh y khoa tự động, sync GPT↔backend, di chuyển dữ liệu cũ |
+| Chưa triển khai | Production DB/API/cloud, FSRS, transcript tự động, mô hình embedding tích hợp, xác minh y khoa tự động, sync GPT↔backend, di chuyển dữ liệu cũ |
 
-Lưu ý: SQLite FTS5 là tìm kiếm từ khóa có mở rộng thuật ngữ, không phải semantic
-vector engine. Locator review là xác nhận thủ công đã xem vị trí nguồn, không
+FTS5 dùng từ khóa có mở rộng thuật ngữ. Chế độ hybrid nhận vector do người vận hành cung cấp riêng. Locator review là xác nhận thủ công đã xem vị trí nguồn, không
 chứng minh một mệnh đề đúng. Đánh giá rubric do tutor cung cấp, không phải chấm
 AI tự động đã được thẩm định. M0–M7 không tự tăng từ đọc nguồn.
 
