@@ -230,7 +230,8 @@ def lookup(index,query,*,limit=8):
         refs.append({**{k:s[k] for k in ("source_id","title","url","sha256","modified_time")},
                      "likely_references":p in s.get("likely_reference_pages",[]),
                      "physical_page":p,"matches":hits,"sparse":p in s["sparse_pages"]})
-    auxiliary=[]
+    from .visual_search import search_visual
+    auxiliary=search_visual(index,query,limit)
     # Bookmark destinations and OCR of image headers are weaker than body
     # matches. Keep them separate, even when no native match was returned.
     words={w for u in plan.units for phrase in u.aliases for w in phrase.split() if len(w)>=3}

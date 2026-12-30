@@ -1,6 +1,6 @@
 # HỌC 90 v3 · Medical Learning OS
 
-**3.0.0-alpha.2 — GPT-first, learner-first, source-grounded.**
+**3.0.0-alpha.3 — GPT-first, learner-first, source-grounded.**
 
 Phiên bản thử nghiệm cách ly trong `hoc90_v3/` trên nhánh
 `feat/hoc90-v3-gpt-first`. Không sửa MLS v0.10.1, chương trình đã duyệt, KG v5,
@@ -86,3 +86,13 @@ Nguồn chọn, metadata, đoạn trích, hiện trạng người học, trả l
 handoff đều riêng tư. Không dùng output CLI trong issue/CI log. Handoff checksum
 không xác thực tác giả; không import đè learner state. Không gộp/triển khai khi
 chưa có duyệt độc lập và kiểm thử đúng commit.
+
+## Alpha 3
+
+- [Dạy tích hợp và learning loop](docs/TEACHING.md), với tra cứu theo vai trò
+  `python -m hoc90_v3.lesson`.
+- [Đọc hình gốc, cắt vùng và OCR](docs/VISUAL.md).
+- [Đồng bộ Drive định kỳ vào DB riêng](docs/SYNC.md). `hoc90_v3.refresh` cập nhật
+  chỉ mục trang tĩnh khi có manifest đầy đủ và bản gốc đã kiểm tra.
+- [Đọc tiến độ và sao lưu](docs/PROGRESS.md). ChatGPT có thể tiếp tục qua checkpoint
+  riêng hoặc runtime đã kết nối. Chưa triển khai dịch vụ GPT↔DB/Supabase trực tuyến.
