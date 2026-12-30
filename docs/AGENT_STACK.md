@@ -228,3 +228,15 @@ The [harness evaluation playbook](HARNESS_EVALUATION.md) maps existing
 deterministic regression tests to risks and defines separate manual tutor
 probes. This is an instruction and verification layer only; no new provider,
 dependency, orchestrator, state store or runtime permission is introduced.
+
+## Optional HỌC90 agent team
+
+The [HỌC90 agent-team contract](HOC90_AGENT_TEAM.md) adds six learner advisers and
+two engineering advisers as project-local Codex profiles. Chibidemon remains
+the parent tutor. Use the [agent-team skill](../.codex/skills/hoc90-agent-team/SKILL.md)
+only for explicitly requested multi-agent collaboration. Existing tutor harness,
+LearningRouter, runtime, three-thread limit, three original profiles and work
+queue remain authoritative. With no native delegation, use role-based chat-only
+support; no paid model API, background runner or hosted skill installation is
+implied. All new advisers default to read-only, subject to actual client and
+connector permissions.
