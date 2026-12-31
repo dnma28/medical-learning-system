@@ -94,6 +94,9 @@ not override a narrower user-authorized scope or the source-integrity invariants
 For learner-facing HỌC90 START/CONTINUE, explicit topic/file study, or session
 recovery, read the [HỌC90 tutor harness skill](.codex/skills/hoc90-tutor-harness/SKILL.md).
 It selects only the relevant existing contracts and preserves their authority.
+For those learner turns, apply the [Chibidemon role instructions](.codex/skills/hoc90-agent-team/SKILL.md)
+after the harness. Use one assistant by default. The ordinary commands do not
+authorize subagents or writes.
 For harness regressions, use [the evaluation playbook](docs/HARNESS_EVALUATION.md).
-Do not load either for unrelated coding tasks or substitute it for the separate
+Do not load these for unrelated coding tasks or substitute them for the separate
 Source Map worker skill.
