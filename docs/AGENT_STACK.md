@@ -239,9 +239,11 @@ dependency, orchestrator, state store or runtime permission is introduced.
 For the two learner commands, follow the tutor harness first, then the
 [role instructions](../.codex/skills/hoc90-agent-team/SKILL.md). Chibidemon
 handles simple turns directly. The six learning and two engineering advisers
-are optional. Use the [role table and phone instructions](HOC90_AGENT_TEAM.md)
-for limits, fallback and smoke probes. Explicit delegation and effective
-permissions are required before spawning. No hosted installation is implied.
+are optional. Chibidemon is the learner's ChatGPT dot; the same method is
+available in other clients. Use the [role table and shared activation instructions](HOC90_AGENT_TEAM.md)
+for limits, fallback and smoke probes. Projects are optional. Explicit delegation
+and effective permissions are required before spawning. No hosted installation
+or dot invocation from a Codex session is implied.
 
 See OpenAI's [subagent reference](https://learn.chatgpt.com/docs/agent-configuration/subagents),
 [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
