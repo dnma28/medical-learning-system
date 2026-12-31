@@ -142,14 +142,19 @@ and a separate implementation.
 
 ## Codex project agents
 
-When you open a checkout of this repository in Codex, its project-scoped
-`.codex/agents/` profiles are available when spawning subagents:
+In a trusted checkout, compatible Codex clients can load the project profiles
+from `.codex/agents/`. The original three are:
 
-- `source_evidence_worker` — GPT-6 Luna, read-only textbook evidence review.
+- `source_evidence_worker` — GPT-6 Luna, scoped textbook evidence work (declares `workspace-write`).
 - `implementation_engineer` — GPT-6 Sol, scoped code work.
 - `independent_reviewer` — GPT-6 Sol, read-only independent review.
 
-The project permits up to three threads so a coordinator can run the default two-model pair (Luna 6 writer, Sol 6 reviewer). A profile's `sandbox_mode` is a default; Codex reapplies the parent session's active permission and sandbox choices when spawning children. Set the parent session to read-only before relying on read-only profiles. `workspace-write` is not a per-path allowlist, so keep the Sol agent's issue/path scope explicit and review its diff. Ask the coordinator to delegate separate issue scopes, then wait for the reviewer before merging. Example:
+The project setting allows three concurrent **spawned** threads, excluding
+the parent. HỌC 90 uses at most two children. Profile `sandbox_mode` entries
+describe intent only. Enforce read-only settings in the parent and check
+connector scopes separately. `workspace-write` imposes no per-path allowlist.
+Keep writes inside the claimed scope. Require a separate session to review
+the exact HEAD before merge. Example:
 
 ```text
 Use source_evidence_worker (Luna 6) for the frozen Source Map batch. Then use independent_reviewer (Sol 6) to review its exact artifact and exceptions. On a separate code issue, implementation_engineer (Sol 6) may author a patch; a different session reviews that exact HEAD.
@@ -228,3 +233,16 @@ The [harness evaluation playbook](HARNESS_EVALUATION.md) maps existing
 deterministic regression tests to risks and defines separate manual tutor
 probes. This is an instruction and verification layer only; no new provider,
 dependency, orchestrator, state store or runtime permission is introduced.
+
+## HỌC90 agent team
+
+For the two learner commands, follow the tutor harness first, then the
+[role instructions](../.codex/skills/hoc90-agent-team/SKILL.md). Chibidemon
+handles simple turns directly. The six learning and two engineering advisers
+are optional. Use the [role table and phone instructions](HOC90_AGENT_TEAM.md)
+for limits, fallback and smoke probes. Explicit delegation and effective
+permissions are required before spawning. No hosted installation is implied.
+
+See OpenAI's [subagent reference](https://learn.chatgpt.com/docs/agent-configuration/subagents),
+[configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+and [skill discovery paths](https://learn.chatgpt.com/docs/build-skills).
