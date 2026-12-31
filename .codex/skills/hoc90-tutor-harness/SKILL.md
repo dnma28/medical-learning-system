@@ -16,6 +16,8 @@ Choose the route from the learner's actual request before searching sources.
 
 | Request | Load first | Boundary |
 | --- | --- | --- |
+| Direct question | Relevant source excerpt only | Explain without recording an attempt. Keep the open probe and return target. |
+| New v3 release practice | [Private context selection](../../../docs/HARNESS_EVALUATION.md) | Only after source checks and with no pending turn. Keep tutor cards private. |
 | HỌC 90: bắt đầu / tiếp tục | [Command runtime](../../../docs/HOC90_COMMAND_RUNTIME.md) | Read authoritative session/blueprint state. Existing ACTIVE/PAUSED wins. CONTINUE without resumable state cannot create a session. |
 | HỌC 90: học topic/file/link | [Drive-first](../../../docs/HOC90_DRIVE_FIRST.md) | Selected learning scope only; metadata then bounded source read. Does not require promoted Source Maps. Cannot bypass an approved route's SOURCE_GAP. |
 | Pause, resume or transfer chat | [Chat continuity](../../../docs/CHAT_RESPONSE_CONTINUITY.md) | Read back the last valid checkpoint; use the [private handoff protocol](../../../docs/HOC90_CHAT_PILOT_VI.md) only when applicable. No public learner snapshots. |
@@ -35,6 +37,9 @@ curriculum position. Do not load the whole book or all project docs by default.
    For current clinical advice, check current validity independently of
    textbook fidelity. If no source is available, name the gap; ask for the
    file or narrower scope rather than pretend to have read it.
+   For due work, bind each ID to verified evidence and current checks for
+   this turn. Keep deferred IDs and their reasons. Ask the first eligible
+   question and preserve the rest. An ID alone cannot authorize a question.
 2. Ask one retrieval or diagnostic question, then wait for the learner.
    Keep the pending exact question, hint level and return target. If the learner
    explicitly asks a separate question, respond without discarding the pending
@@ -47,7 +52,10 @@ curriculum position. Do not load the whole book or all project docs by default.
    authorized persistence. Exposure, elapsed time and a predicted error are
    not performance. Never infer mastery from coverage. Never synthesize
    learner responses, accepted assessment, progress or source verification.
-5. Commit allowed state only through existing runtime contracts; verify the
+5. Revalidate the exact question, response evidence, source, current checks
+   and checkpoint before recording a retrieval. Keep FSRS scheduling separate
+   from mastery. A changed binding requires reconciliation.
+6. Commit allowed state only through existing runtime contracts; verify the
    returned state before reporting a write. If no authorized runtime access,
    explicitly use chat-only state or the applicable private handoff, not a
    second database. Do not claim cross-session persistence without readback.

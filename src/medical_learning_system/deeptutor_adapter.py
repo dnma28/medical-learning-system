@@ -65,6 +65,8 @@ class DeepTutorHoc90Adapter:
         Upstream ReadingQuizExtension is multiple-choice, so it is recognition
         evidence only. It must never substitute for HỌC90 free-recall evidence.
         """
+        if self._capability_for(decision.action) == DeepTutorCapability.MLS_NATIVE:
+            raise ValueError("An MLS-native decision cannot be overridden by a quiz.")
         return DeepTutorTask(
             capability=DeepTutorCapability.READING_QUIZ,
             routing_action=decision.action,

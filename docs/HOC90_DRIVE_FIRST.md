@@ -66,7 +66,7 @@ cần kiểm chứng bằng nguồn có thẩm quyền cập nhật.
 | Audio/video | TRANSCRIPT_REVIEW | Mốc thời gian và transcript được xác minh; kiểm tra hình nếu liên quan |
 | Shortcut/tệp hạn chế/tệp khác | SHORTCUT_REVIEW/ACCESS_REVIEW/FORMAT_REVIEW | Chọn đích rõ ràng hoặc yêu cầu định dạng đọc được; không đoán |
 
-Route là **kế hoạch xử lý**. Chỉ PDF native và UTF-8 text có CLI đọc theo cửa sổ
+Route là **kế hoạch xử lý**. PDF native, văn bản UTF-8 và bảng CSV/TSV có CLI đọc theo cửa sổ
 trong lát cắt này. Các định dạng khác dùng connector/adapter và kiểm tra thủ công
 nêu trên; chưa có bộ tự động OCR/transcript, chưa có bộ phân giải chủ đề đa nguồn.
 Với native Google file, hash bản export chỉ xác minh chính bản export; phải ghi
@@ -95,6 +95,26 @@ Trong chat, có thể dùng connector đọc metadata/tải tệp riêng tư và
 bản tải đó. Gói text đọc tối đa 10 MiB, 200 dòng/60.000 ký tự mỗi cửa sổ; PDF
 tối đa 12 trang/60.000 ký tự. EVIDENCE_CANDIDATES không phải tuyên bố đã xác minh.
 Giữ JSON riêng tư ngoài Git. Không tự dùng output làm nguồn tri thức chuẩn.
+
+### Tìm trong bản sao đã xác minh
+
+```bash
+python -m medical_learning_system.cli.hoc90_context lookup /private/notes.csv \
+  --expected-sha256 "$ACQUISITION_SHA256" --window 2 15 --query 'mao mạch'
+```
+
+Dùng SHA-256 tin cậy lúc nhận tệp. Ghi riêng ID, phiên bản và quyền của bản gốc.
+Cửa sổ tính từ 1, gồm cả hai đầu. Với TXT/MD dùng số dòng, với PDF dùng trang vật lý,
+với CSV/TSV dùng bản ghi, tính cả tiêu đề và dòng trống. Bảng UTF-8 có cùng giới hạn
+với văn bản, tối đa 512 ô mỗi bản ghi. Kết quả giữ ô gốc và số dòng vật lý. Không
+chạy công thức, lệnh hay liên kết trong tệp. Không đưa dữ liệu riêng vào lịch sử lệnh.
+
+BM25 dùng lại từ điển Việt–Anh của Y19, phạm vi từ vựng còn hẹp. Có thể thử
+`--rerank` để ưu tiên cụm từ liền nhau trong 20 ứng viên đầu. Chỉ trả tối đa
+5 ứng viên. Nếu `NO_MATCH`, đổi từ khóa hoặc cửa sổ. Nếu thiếu văn bản trên trang,
+xem ảnh gốc trước khi dùng OCR. Đọc thêm dòng hoặc trang lân cận khi cần ngữ cảnh.
+Đối chiếu tiêu đề, đơn vị, vị trí và ý nghĩa trước khi giảng. Không suy ra đã đọc
+toàn bộ tài liệu từ kết quả tìm kiếm.
 
 ## 5. Tối ưu từng bước và nghiệm thu
 

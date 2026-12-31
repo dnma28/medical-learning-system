@@ -30,7 +30,16 @@ def main() -> None:
         Hoc90Command(args.command),
         approved_curriculum_position=args.approved_curriculum_position,
     )
-    print(json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=False))
+    public = result.model_dump(
+        mode="json",
+        exclude={"session": {"checkpoint": {"pending_deeptutor_interaction"}}},
+    )
+    if result.session and result.session.checkpoint:
+        pending = result.session.checkpoint.pending_deeptutor_interaction
+        interaction_id = pending.get("interaction_id") if pending else None
+        if isinstance(interaction_id, str) and interaction_id.strip():
+            public["pending_interaction_id"] = interaction_id
+    print(json.dumps(public, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
