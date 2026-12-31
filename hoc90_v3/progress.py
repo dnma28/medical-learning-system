@@ -45,18 +45,8 @@ class _Reader(Store):
 def _pending(tutor, session, qid):
     if not qid:
         return None
-    q = tutor.question(qid)
-    if q["session_id"] != session["id"] or q["status"] not in ("OPEN", "ANSWERED"):
-        raise ValueError("Inconsistent checkpoint. Inspect local records.")
-    try:
-        refs = tutor._gate_question(session, q)
-        gate = "RECHECK_ORIGINAL_BEFORE_USE"
-    except (ValueError, KeyError):
-        refs = []
-        gate = "SOURCE_GAP_OR_CLINICAL_EXPIRY"
-    attempt = tutor.s.one("SELECT id,answer,answered_at,hint_level FROM attempts WHERE question_id=?", (qid,))
-    if bool(attempt) != (q["status"] == "ANSWERED"):
-        raise ValueError("Pending attempt mismatch.")
+    q, attempt, refs, action = tutor.pending_state(session, qid)
+    gate = "RECHECK_ORIGINAL_BEFORE_USE" if refs else "SOURCE_GAP_OR_CLINICAL_EXPIRY"
     hints = []
     for row in tutor.s.db.execute(
             "SELECT payload FROM events WHERE session_id=? AND learner=? AND kind='hint' ORDER BY seq DESC",
@@ -66,7 +56,7 @@ def _pending(tutor, session, qid):
             hints.append(payload["hint"])
             if len(hints) == 5:
                 break
-    return {"question": q, "gate": gate, "attempt": attempt,
+    return {"question": q, "gate": gate, "attempt": attempt, "next_action": action,
             "last_hints": hints[::-1], "earlier_hints": q["hint_level"] - len(hints),
             "references": [{k: r[k] for k in ("id", "source_id", "revision_id", "locator")} for r in refs]}
 
@@ -104,12 +94,7 @@ def summary(store, learner, *, limit=10):
         focus = store.one("SELECT level,updated_at,due_at FROM mastery WHERE learner=? AND concept_id=?",
                           (learner, ses["focus"])) if ses else None
         if pending:
-            if pending["gate"] == "SOURCE_GAP_OR_CLINICAL_EXPIRY":
-                action = "DEFER_OR_REVERIFY_PENDING"
-            elif pending["attempt"]:
-                action = "RECHECK_THEN_ASSESS_RECORDED_ANSWER"
-            else:
-                action = "RECHECK_THEN_CONTINUE_EXACT_QUESTION"
+            action = pending["next_action"]
         elif ses:
             action = "CHECK_BRANCH_OR_RETURN" if ses["stack"] else "VERIFY_SOURCE_FOR_FOCUS"
         elif counts["due"]:

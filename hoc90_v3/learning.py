@@ -125,6 +125,21 @@ class Learning:
             clinical_gate(question["current_validity"], question["evidence_ids"])
         return evidence
 
+    def pending_state(self, ses, qid):
+        """Resolve the same private checkpoint for progress and the bounded tutor packet."""
+        q=self.question(qid)
+        if q["session_id"]!=ses["id"] or q["status"] not in ("OPEN","ANSWERED"):
+            raise ValueError("Inconsistent checkpoint. Inspect local records.")
+        attempt=self.s.one("SELECT id,answer,answered_at,hint_level FROM attempts WHERE question_id=?",(qid,))
+        if bool(attempt)!=(q["status"]=="ANSWERED"):
+            raise ValueError("Pending attempt mismatch.")
+        try:
+            refs=self._gate_question(ses,q)
+        except (ValueError,KeyError):
+            return q,attempt,[],"DEFER_OR_REVERIFY_PENDING"
+        action="RECHECK_THEN_ASSESS_RECORDED_ANSWER" if attempt else "RECHECK_THEN_CONTINUE_EXACT_QUESTION"
+        return q,attempt,refs,action
+
     def open_question(self, sid, text, level, evidence_ids, *, classification, novel=False, validity=None):
         if type(level) is not int or level not in RUBRICS:
             raise ValueError("Question target must be M1-M7.")
@@ -163,6 +178,8 @@ class Learning:
             if ses["checking"]!=qid or q["status"]!="OPEN":
                 raise ValueError("No matching open question.")
             self._gate_question(ses,q)
+            if q["hint_level"]>=3:
+                raise ValueError("Three-step hint limit reached. Wait for an answer or defer before a new probe.")
             self.s.write("UPDATE questions SET hint_level=hint_level+1 WHERE id=?",(qid,))
             self.event(ses,"hint",{"question_id":qid,"hint":text})
         return self.question(qid)
@@ -316,15 +333,19 @@ class Learning:
         """Bounded retrieval packet; no automatic source/clinical or mastery validation."""
         ses=self.session(sid)
         concept=self.s.one("SELECT * FROM concepts WHERE id=?",(ses["focus"],))
-        pending=self.question(ses["checking"]) if ses["checking"] else None
-        pending_gate=None
-        if pending:
-            try:
-                self._gate_question(ses,pending)
-                pending_gate="ELIGIBLE_LOCATORS"
-            except (ValueError,KeyError):
-                pending_gate="SOURCE_GAP_OR_CURRENT_CLINICAL_CHECK"
         focus_results=self.s.search(query or f"{concept['name_vi']} {concept['name_en']}",ses["scope"],limit=limit)
+        pending=attempt=pending_gate=None
+        if ses["status"]=="FINISHED":
+            action="SESSION_FINISHED"
+        elif ses["checking"]:
+            pending,attempt,refs,action=self.pending_state(ses,ses["checking"])
+            pending_gate="ELIGIBLE_LOCATORS" if refs else "SOURCE_GAP_OR_CURRENT_CLINICAL_CHECK"
+        elif ses["stack"]:
+            action="CHECK_BRANCH_OR_RETURN"
+        elif any(x["review"]=="LOCATOR_VERIFIED" for x in focus_results):
+            action="DIAGNOSE_WITH_VERIFIED_EVIDENCE"
+        else:
+            action="FIND_OR_VERIFY_SOURCE"
         due=self.s.all("""SELECT m.concept_id,m.level,m.due_at,c.name_vi,c.name_en
             FROM mastery m JOIN concepts c ON c.id=m.concept_id
             WHERE learner=? AND due_at<=? ORDER BY due_at LIMIT 10""",(ses["learner"],utc()))
@@ -350,11 +371,10 @@ class Learning:
         return {"schema":"H90/3-packet","session":ses,"concept":concept,
                 "mastery":self.level(ses["learner"],ses["focus"]),
                 "pending_question":pending,"pending_gate":pending_gate,
+                "pending_attempt_id":attempt["id"] if attempt else None,
+                "resume_required":ses["status"]=="PAUSED","next_action":action,
                 "due_review_candidates":due,"prerequisite_proposals":prereqs,"observed_open_errors":errors,
                 "medical_relation_candidates":relations,"evidence_candidates":focus_results,
-                "next_action":("RESUME_EXACT_QUESTION" if pending_gate=="ELIGIBLE_LOCATORS"
-                    else "DEFER_OR_REVERIFY_PENDING" if pending else "DIAGNOSE_WITH_VERIFIED_EVIDENCE"
-                    if any(x["review"]=="LOCATOR_VERIFIED" for x in focus_results) else "FIND_OR_VERIFY_SOURCE"),
                 "limits":"Locator review is a manual attestation, not validation of medical truth. No automatic diagnosis/treatment."}
 
     def handoff(self,sid):

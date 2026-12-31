@@ -15,10 +15,19 @@ python -m hoc90_v3.progress --db "$P/v3.sqlite" --learner demo --out "$P/next-00
 Chọn tên tệp mới mỗi lần xuất. Nếu GPT dùng riêng bản JSON, yêu cầu GPT đối chiếu `learner`, `session.id`, `session.revision` và `event_cursor` với DB trước khi ghi tiếp. Khi chưa kiểm tra được, chỉ coi đây là bản ghi tại thời điểm xuất. Quyền đọc nguồn hoặc bản gốc có thể thay đổi ngay cả khi số phiên bản phiên học giữ nguyên.
 
 1. Nếu `resume_required` là true, dùng `python -m hoc90_v3 --db "$P/v3.sqlite" resume "$SESSION_ID"` với ID đọc được, rồi đọc lại tiến độ.
-2. Nếu `pending.gate` báo thiếu nguồn hoặc hết hiệu lực, đối chiếu lại hoặc hoãn câu hỏi. Chưa chấm điểm. Nếu nguồn còn hợp lệ, tiếp tục nguyên câu hỏi và mức gợi ý. `last_hints` giữ tối đa năm gợi ý gần nhất theo đúng thứ tự. `earlier_hints` đếm các gợi ý cũ hơn trong nhật ký.
+2. Nếu `pending.gate` báo thiếu nguồn hoặc hết hiệu lực, đối chiếu lại hoặc hoãn câu hỏi, kể cả khi đã nhận câu trả lời. Chưa chấm điểm. Nếu còn chờ trả lời và nguồn hợp lệ, tiếp tục nguyên câu hỏi và mức gợi ý. Mỗi câu có tối đa ba nấc. Để đọc cả lịch sử cũ, `last_hints` vẫn giữ tối đa năm gợi ý gần nhất theo đúng thứ tự. `earlier_hints` đếm các gợi ý cũ hơn trong nhật ký.
 3. Nếu đã ghi `pending.attempt`, dùng đúng ID lần trả lời khi đánh giá. Đừng bắt người học trả lời lại hoặc lưu câu trả lời thứ hai. Sau khi học nhánh, kiểm tra `session.stack` và `suspended` trước khi quay về.
 4. Khi chưa có phiên đang học, xem các lỗi quan sát được và lịch ôn theo UTC. `due` và `upcoming` dùng chung một giới hạn sắp theo hạn sớm nhất. `--limit` nhận 1–50, mặc định 10. `counts` báo tổng. Một khái niệm chưa chấm có `focus_assessment` trống. Không suy ra điểm từ số trang đã đọc.
 5. Nếu `NO_RECORDED_PROGRESS`, kiểm tra đúng bí danh và DB trước khi khởi tạo bài học. Đọc lại sau mỗi thay đổi và kiểm tra tiến độ đã ghi.
+
+Trong `packet`, đọc `resume_required` trước `next_action`. Sau khi mở lại phiên,
+đọc lại `packet` và kiểm bản gốc. Với câu đang dở, `next_action` dùng chung giá trị
+với `progress`. Mã `RECHECK_THEN_CONTINUE_EXACT_QUESTION` thay `RESUME_EXACT_QUESTION`
+cho câu chưa trả lời. Khi gặp `RECHECK_THEN_ASSESS_RECORDED_ANSWER`, khớp
+`pending_attempt_id` với `pending.attempt.id` trong tiến độ riêng. Gói `packet`
+chỉ chuyển ID lần trả lời. Nếu `DEFER_OR_REVERIFY_PENDING`, hoãn hoặc xác minh lại
+trước khi tiếp tục. `CHECK_BRANCH_OR_RETURN` nhắc kiểm tra nhánh trước khi quay về.
+`SESSION_FINISHED` kết thúc xử lý phiên đó.
 
 ## Sao lưu và thử khôi phục
 

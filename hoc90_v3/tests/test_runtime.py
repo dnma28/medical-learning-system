@@ -114,6 +114,22 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(self.l.level("demo","filtration"),0)
         self.assertEqual(self.s.all("SELECT * FROM errors"),[])
 
+    def test_hint_ladder_stops_after_three_even_after_pause(self):
+        sid=self.start()
+        qid=self.question(sid)["id"]
+        for step in range(1,4):
+            self.assertEqual(self.l.hint(sid,qid,f"hint {step}")["hint_level"],step)
+        self.l.pause(sid)
+        self.l.resume(sid)
+        before=self.l.handoff(sid)["payload"]
+        with self.assertRaisesRegex(ValueError,"hint limit"):
+            self.l.hint(sid,qid,"extra")
+        self.assertEqual(self.l.handoff(sid)["payload"],before)
+        aid=self.l.answer(sid,qid,"synthetic response")["id"]
+        result=self.l.assess(sid,aid,passed=True,criteria_met=list(RUBRICS[1]),feedback="ok")
+        self.assertFalse(result["independent"])
+        self.assertEqual(result["level"],0)
+
     def test_clinical_gate_and_expiry(self):
         sid=self.start()
         with self.assertRaisesRegex(ValueError,"CURRENT_CLINICAL_CHECK"):
@@ -125,7 +141,11 @@ class RuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"expired"):
             self.l.open_question(sid,"Synthetic",1,[self.e1],classification="current_clinical",validity=record)
         record["expires_at"]=(now+timedelta(days=1)).isoformat()
-        self.l.open_question(sid,"Synthetic",1,[self.e1],classification="current_clinical",validity=record)
+        q=self.l.open_question(sid,"Synthetic",1,[self.e1],classification="current_clinical",validity=record)
+        self.l.answer(sid,q["id"],"synthetic response")
+        with patch("hoc90_v3.learning.datetime", wraps=datetime) as clock:
+            clock.now.return_value=now+timedelta(days=2)
+            self.assertEqual(self.l.packet(sid)["next_action"],"DEFER_OR_REVERIFY_PENDING")
 
     def test_pause_resume_exact_branch_and_handoff(self):
         sid=self.start()
