@@ -1,0 +1,53 @@
+name: HOC90 Windows app
+
+on:
+  pull_request:
+    paths:
+      - "packaging/windows/**"
+      - "src/medical_learning_system/desktop/**"
+      - ".github/workflows/hoc90-windows-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+          cache: false
+      - name: Download pinned runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile python-embed.zip
+          @'
+          import json
+          from pathlib import Path
+          lock = json.loads(Path("packaging/windows/wheels-win-x64.json").read_text())
+          for file, sha in lock.items():
+              name, version, *_ = file.split("-")
+              print(f"{name}=={version} --hash=sha256:{sha}")
+          '@ | python - | Set-Content -Encoding utf8 wheel-requirements.txt
+          python -m pip download --require-hashes --only-binary=:all: -r wheel-requirements.txt -d runtime-wheels
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python packaging/windows/build_runtime.py python-embed.zip runtime-wheels
+          exit $LASTEXITCODE
+      - name: Build and test launcher
+        working-directory: packaging/windows
+        shell: pwsh
+        run: |
+          go test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:CGO_ENABLED="0"
+          go build -trimpath -ldflags "-H windowsgui -s -w" -o HOC90.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = Start-Process -FilePath (Resolve-Path .\HOC90.exe) -ArgumentList '--smoke' -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\HOC90\launcher.log"
+          exit $app.ExitCode
