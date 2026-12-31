@@ -94,7 +94,7 @@ class TestTeamHandoff(unittest.TestCase):
         for invariant in (
             "không tự mở buổi học", "Không giả định đang là dot",
             "đúng người học, phiên, phạm vi", "Khi mâu thuẫn",
-            "chờ trả lời hay chờ nhận xét", "Nếu đã trả lời",
+            "chờ trả lời hay chờ nhận xét", "Nếu đã trả lời, kiểm lại nguồn",
             "Không dùng ghi nhớ chung như bằng chứng mastery",
             "Nếu thiếu quyền thì đưa phiếu trong chat",
         ):
