@@ -36,8 +36,9 @@ def main() -> None:
     )
     if result.session and result.session.checkpoint:
         pending = result.session.checkpoint.pending_deeptutor_interaction
-        if pending is not None:
-            public["pending_interaction_id"] = pending.get("interaction_id")
+        interaction_id = pending.get("interaction_id") if pending else None
+        if isinstance(interaction_id, str) and interaction_id.strip():
+            public["pending_interaction_id"] = interaction_id
     print(json.dumps(public, indent=2, ensure_ascii=False))
 
 
