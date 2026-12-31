@@ -76,18 +76,33 @@ class TestHoc90AgentTeam(unittest.TestCase):
 class TestTeamHandoff(unittest.TestCase):
     """Exercise the existing contracts on synthetic inputs, with no live store."""
 
-    def test_entry_points_and_mobile_fallback(self):
+    def test_entry_points_and_cross_client_fallback(self):
         entry = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn(SKILL.relative_to(ROOT).as_posix(), entry)
         skill = yaml.safe_load(SKILL.read_text(encoding="utf-8").split("---", 2)[1])["description"]
         blocks = re.findall(r"```text\n(.*?)\n```", CONTRACT.read_text(encoding="utf-8"), re.S)
         self.assertEqual(len(blocks), 1)
-        mobile = blocks[0]
-        for prompt in (skill, mobile):
-            for command in ("HỌC 90: bắt đầu", "HỌC 90: tiếp tục"):
+        shared = blocks[0]
+        for prompt in (skill, shared):
+            for command in ("“HỌC 90”", "HỌC 90: bắt đầu", "HỌC 90: tiếp tục"):
                 self.assertIn(command, prompt)
         for term in ("Chibidemon", "H90/3-chat", "SOURCE_GAP", "REVIEW_REQUIRED", "M0", "M7"):
-            self.assertIn(term, mobile)
+            self.assertIn(term, shared)
+        # The copyable instructions fit the documented 5,000-character
+        # ChatGPT custom-instructions limit for Plus and eligible higher plans.
+        self.assertLessEqual(len(shared), 5000)
+        for invariant in (
+            "không tự mở buổi học", "Không giả định đang là dot",
+            "đúng người học, phiên, phạm vi", "Khi mâu thuẫn",
+            "chờ trả lời hay chờ nhận xét", "Nếu đã trả lời, kiểm lại nguồn",
+            "Không dùng ghi nhớ chung như bằng chứng mastery",
+            "Nếu thiếu quyền thì đưa phiếu trong chat",
+        ):
+            self.assertIn(invariant, shared)
+        contract = CONTRACT.read_text(encoding="utf-8")
+        for probe in ("Bare HỌC 90 in ordinary chat", "other unrelated task",
+                      "Move from dot to ordinary chat", "Conflicting checkpoints across clients"):
+            self.assertIn(probe, contract)
 
     def test_role_table_covers_actual_router_actions_once(self):
         from medical_learning_system.learning.router import AdaptiveAction
