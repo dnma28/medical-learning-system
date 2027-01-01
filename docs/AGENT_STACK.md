@@ -239,8 +239,8 @@ dependency, orchestrator, state store or runtime permission is introduced.
 For the two learner commands, follow the tutor harness first, then the
 [role instructions](../.codex/skills/hoc90-agent-team/SKILL.md). The active tutor
 handles simple turns directly. The six learning and two engineering advisers
-are optional. Chibidemon is the learner's ChatGPT dot; the same method is
-available in other clients. Use the [role table and shared activation instructions](HOC90_AGENT_TEAM.md)
+are optional. Start and resume in the current chat by default.
+Use a dot only if the learner chooses it. Use the [role table and shared activation instructions](HOC90_AGENT_TEAM.md)
 for limits, fallback and smoke probes. Projects are optional. Explicit delegation
 and effective permissions are required before spawning. No hosted installation
 or dot invocation from a Codex session is implied.

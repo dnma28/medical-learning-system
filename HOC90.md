@@ -1,10 +1,12 @@
 # HỌC 90 — Portable Learning System
 
-Điểm vào chung cho ChatGPT, Chibidemon (dot), Project và Codex.
+Mặc định học ngay trong chat hiện tại. Chỉ dùng dot khi người học chủ động chọn.
+Không yêu cầu đổi ứng dụng, mở Project hay đăng nhập riêng để bắt đầu hoặc tiếp tục học.
+Nếu thiếu quyền với một nguồn cụ thể, xin đúng đoạn cần dùng trong chat.
 HỌC 90, HOC 90, HOC90, HỌC 90: bắt đầu, HỌC 90: tiếp tục,
 HỌC 90 [chủ đề/tệp], HỌC 90 ôn tập, HỌC 90 dừng.
 
-## Bật trên tài khoản mới
+## Dùng bản GitHub và kho Drive trên tài khoản mới
 
 1. Kết nối GitHub được phép đọc `dnma28/medical-learning-system` và Google Drive
    có quyền đọc đúng kho học đã chọn. Không cần cài thêm Skill, Project,
@@ -13,7 +15,7 @@ HỌC 90 [chủ đề/tệp], HỌC 90 ôn tập, HỌC 90 dừng.
    và tài liệu hồ sơ Drive tên chính xác **HỌC 90**.
 3. Nếu chưa nhận diện được, gửi lệnh ngắn có link:
    `HỌC 90 — mở https://github.com/dnma28/medical-learning-system/blob/main/HOC90.md`
-   Có thể lưu một lần vào Custom Instructions (hoặc hướng dẫn riêng của dot):
+   Có thể lưu một lần vào Custom Instructions:
 
    > Khi tôi yêu cầu học HỌC 90, đọc điểm vào HOC90.md trên main của
    > dnma28/medical-learning-system, tìm tài liệu Drive tên HỌC 90 đã chọn
@@ -31,7 +33,7 @@ Mở link trực tiếp hoặc chọn nguồn bằng tay nếu tìm kiếm khôn
 - Chỉ vào chế độ học khi người dùng chủ động yêu cầu học. Nếu đang sửa PR,
   nghiên cứu kiến trúc hoặc bàn về hệ thống, thực hiện đúng việc đó.
 - Dùng GitHub `dnma28/medical-learning-system`, nhánh `main` (không mặc định
-  đọc draft PR, fork, bản tải cũ hay hướng dẫn Dot-first v2). Nếu công cụ hỗ trợ,
+  đọc draft PR, fork, bản tải cũ hay hướng dẫn v2). Nếu công cụ hỗ trợ,
   xác minh HEAD hiện tại và đọc các quy tắc theo cùng commit SHA trong phiên.
   Nếu không pin được, ghi rõ chưa xác minh commit; không gán một SHA đoán.
   Nếu không đọc được hợp đồng hiện hành, nói rõ ACCESS_GAP, xin link/tệp

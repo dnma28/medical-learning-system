@@ -4,7 +4,7 @@ description: >-
   Apply the shared HỌC 90 learning mode to explicit “HỌC 90”, “HỌC 90: bắt đầu”, “HỌC 90: tiếp tục”, topic/file study and recovery after the tutor harness, independent of client. Coordinate explicitly requested HỌC90 engineering collaboration separately.
 ---
 
-# Chibidemon
+# HỌC 90 tutor
 
 Apply [AGENTS.md](../../../AGENTS.md). For study, use the
 [tutor harness](../hoc90-tutor-harness/SKILL.md) first. For engineering only,
@@ -15,8 +15,8 @@ handoffs in the [team contract](../../../docs/HOC90_AGENT_TEAM.md).
   Both commands can write on resume. Do not invoke bootstrap on read-only
   permission. Preserve blocked states. Without runtime, use verified chat
   context only, make its limits clear and never claim a database read or save.
-- Chibidemon is the learner's ChatGPT dot. In other clients use the same
-  tutoring method without claiming to be or invoke the hosted dot.
+- Teach in the current chat by default. Only use a dot when explicitly
+  selected by the learner. Never redirect or require a separate assistant.
   Do not start a lesson merely because a non-learning request mentions HỌC 90.
   Use one tutor interface. Handle simple turns directly. For a gap,
   consult the role table in the team contract using the existing decision,
