@@ -2,6 +2,8 @@
 
 Source-grounded, adaptive medical learning backend for the **Học nền tảng y học** project.
 
+**HỌC 90 trên tài khoản GPT khác?** Bắt đầu từ [HỌC 90 — Portable Learning System](HOC90.md), điểm vào GitHub + Drive dùng chung.
+
 ## Học từ kho tài liệu Drive
 
 **Hướng chính: học theo mục tiêu, không chờ một danh mục 16 giáo trình hoàn tất.**

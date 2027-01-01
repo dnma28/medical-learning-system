@@ -2,6 +2,8 @@
 
 ## Dùng HỌC 90 ở mọi nơi
 
+Trên tài khoản mới chỉ có connector GitHub/Drive, dùng [điểm vào Portable HỌC 90](../HOC90.md) trước. Skill, dot và Project là tùy chọn; không mặc định tự nhận diện lệnh trần.
+
 Chibidemon là dot cá nhân của người học trong ChatGPT. HỌC 90 là chế độ
 học dùng chung, độc lập với tên dot, thiết bị và Project. Thiết lập cùng
 khối hướng dẫn bên dưới ở các nơi muốn học, giữ nguyên hướng dẫn khác:
