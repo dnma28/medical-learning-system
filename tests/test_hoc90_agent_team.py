@@ -52,6 +52,8 @@ class TestHoc90AgentTeam(unittest.TestCase):
                 self.assertTrue("learner state" in instructions or "learner-state" in instructions)
                 self.assertIn("scope", instructions)
                 self.assertIn("parent", instructions)
+                if name in LEARNER:
+                    self.assertIn("advise the parent tutor.", instructions)
 
     def test_agent_team_links_and_existing_concurrency_limit(self):
         for source in (SKILL, CONTRACT):
