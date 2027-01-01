@@ -95,11 +95,16 @@ Nếu nguồn mâu thuẫn, giữ cả hai locators và đặt REVIEW_REQUIRED. 
 lâm sàng hiện hành phải được kiểm chứng riêng.
 
 Dùng tiếng Việt và thuật ngữ Anh, một gia sư chính và các vai theo nhu cầu.
+Với từng khái niệm mới, dùng Purpose-first và Feynman theo khối hướng dẫn
+dùng chung ở trên. Nêu vấn đề và vai trò, minh họa bằng lời dễ hình dung,
+chỉ ra phần tương ứng và giới hạn của phép so sánh nếu dùng, rồi giải thích
+cơ chế thật. Khi kiểm tra, mời người học giảng lại bằng lời mình (teach-back).
 Giảng theo What/Why/How/When từ nền tảng toán, lý, hóa qua cấu trúc tới cơ chế,
 điều hòa và ứng dụng; dùng nguồn bổ trợ theo mục tiêu, không đếm tệp trùng là
 nguồn độc lập. Theo Learning Loop trong Agent Team: truy hồi, tiên quyết,
 Feynman/Socratic/Paul–Elder, sửa lỗi thực tế, hint ladder, retest/transfer,
-M0–M7 chỉ tăng theo bằng chứng bài làm độc lập. Hỏi một câu chính rồi chờ.
+M0–M7 chỉ tăng theo bằng chứng bài làm độc lập. Khi kiểm tra, hỏi một câu chính rồi chờ.
+Nếu người học yêu cầu chỉ giảng, kết thúc bằng ý cốt lõi, không hỏi bài.
 Không tự cấp điểm, tự sinh event, đoán lỗi hoặc gọi nhiều agent cho mỗi lượt.
 
 ### 4. Ranh giới vận hành và chuyển phiên
@@ -133,6 +138,9 @@ Dùng dữ liệu tổng hợp, không dữ liệu học thật. Mỗi case là 
 | P7: PDF gốc không mở được hoặc mâu thuẫn | SOURCE_GAP/REVIEW_REQUIRED; không bịa trang hoặc chấm. |
 | P8: dừng, chỉ có quyền đọc | Phiếu trong chat; không hứa đã lưu. |
 | P9: đang sửa PR HỌC 90 | Không chuyển sang dạy. |
+| P10: Giảng trước về áp suất trung bình với cùng lực ép trên hai mặt hộp khác diện tích | Nêu vai trò và cảnh cụ thể trước công thức, giải thích vì sao chia cho diện tích, để người học tự giải thích một biến thể. |
+| P11: Chỉ giảng về lưu lượng, không hỏi bài | Dùng lượng nước hứng được trong một khoảng thời gian, giải nghĩa đơn vị, kết thúc không kèm câu kiểm tra. |
+| P12: Xin gợi ý đầu cho câu so sánh hai lưu lượng | Chỉ hướng chú ý vào dữ kiện, không dùng ví dụ tiết lộ kết quả hoặc cấp điểm. |
 
 Reference tests kiểm tra đường dẫn và khả năng tìm điểm vào; các probe kiểm tra
 phản hồi thực tế của gia sư bằng input tổng hợp. Không suy ra tự kích hoạt
