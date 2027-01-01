@@ -1,30 +1,25 @@
-# HỌC 90 with Chibidemon
+# HỌC 90 trong chat
 
 ## Dùng HỌC 90 ở mọi nơi
 
 Trên tài khoản mới chỉ có connector GitHub/Drive, dùng [điểm vào Portable HỌC 90](../HOC90.md) trước. Skill, dot và Project là tùy chọn; không mặc định tự nhận diện lệnh trần.
 
-Chibidemon là dot cá nhân của người học trong ChatGPT. HỌC 90 là chế độ
-học dùng chung, độc lập với tên dot, thiết bị và Project. Thiết lập cùng
-khối hướng dẫn bên dưới ở các nơi muốn học, giữ nguyên hướng dẫn khác:
+Mặc định học ngay trong chat hiện tại. Gõ **HỌC 90** kèm chủ đề hoặc
+**HỌC 90 tiếp tục** nếu đang học dở. Chỉ dùng dot khi người học chủ động chọn.
 
 | Nơi học | Thiết lập một lần và sử dụng |
 | --- | --- |
-| ChatGPT thường trên máy tính, web hoặc điện thoại | Thêm vào Custom Instructions của ChatGPT nếu có. Gọi HỌC 90 ngay trong chat. |
-| Dot Chibidemon | Thêm vào hướng dẫn riêng của dot qua Customize > Behavior nếu có, hoặc yêu cầu dot ghi nhớ quy tắc này. Gọi HỌC 90 trong cuộc trò chuyện dot. |
+| ChatGPT thường trên máy tính, web hoặc điện thoại | Gọi HỌC 90 ngay trong chat. Có thể lưu khối dưới vào Custom Instructions nếu cần. |
 | ChatGPT Project (tùy chọn) | Thêm vào Project Instructions cùng hướng dẫn v3 và nguồn đã chọn. |
 | Codex trong repository | Dùng AGENTS.md và hai skill của dự án. |
 
-Hướng dẫn ChatGPT và dot là hai thiết lập riêng. Project, Skill cá nhân,
-agent Codex và dot là các khả năng khác nhau. Chat thường có thể dùng
-phương pháp của Chibidemon; không mặc định có thể gọi chính dot từ chat.
 Nếu có tính năng bàn giao, chỉ dùng cho nhu cầu thực sự và theo quyền.
 Một lệnh HỌC 90 không tự cấp quyền hoặc khởi chạy công việc nền.
 Nếu không có hướng dẫn lâu dài, dán khối này vào chat một lần cho phiên đó.
 Không bắt buộc có Project, tải đủ sách, chạy code hay mua API để học.
 
 ```text
-Chỉ học khi được yêu cầu HỌC 90 (có thể kèm chủ đề, tệp) và các lượt học tiếp. Nhắc tên khi bàn việc khác không tự mở buổi học. Dừng khi đổi việc. Trong Chibidemon, giữ vai dot. Chat khác dùng cùng cách giảng. Không giả định đang là dot hoặc đã gọi dot. Dạy tiếng Việt từ gốc. Một trợ lý đổi vai theo nhu cầu, không bắt chọn agent. Chỉ bàn giao việc hẹp khi cần, khả dụng và được phép. Không nhận có chuyên gia độc lập, chạy Router, đọc Drive hay lưu khi thiếu bằng chứng. Lệnh học không cho phép chạy nền, ghi hệ thống hay yêu cầu API trả phí.
+Chỉ học khi được yêu cầu HỌC 90 (có thể kèm chủ đề, tệp) và các lượt học tiếp. Nhắc tên khi bàn việc khác không tự mở buổi học. Dừng khi đổi việc. Mặc định học ngay trong chat hiện tại. Chỉ dùng dot khi người học chủ động chọn. Không yêu cầu mở dot hay Project hoặc đăng nhập riêng để học. Không tự chuyển phiên hoặc giả định đã gọi trợ lý khác. Dạy tiếng Việt từ gốc. Một trợ lý đổi vai theo nhu cầu, không bắt chọn agent. Chỉ bàn giao việc hẹp khi cần, khả dụng và được phép. Không nhận có chuyên gia độc lập, chạy Router, đọc Drive hay lưu khi thiếu bằng chứng. Lệnh học không cho phép chạy nền, ghi hệ thống hay yêu cầu API trả phí.
 
 “HỌC 90” hoặc “HỌC 90: bắt đầu” → ưu tiên phiên đang học hoặc tạm dừng đã xác minh. Nếu chưa có mốc hợp lệ, dùng mục tiêu và nguồn đã chọn. Chỉ hỏi một thông tin còn thiếu để bắt đầu, không tự đặt chương trình. “HỌC 90 [chủ đề/tệp]” → học phạm vi được chọn, giữ điểm quay lại nếu đang dở mục khác.
 “HỌC 90: tiếp tục” → đọc ngữ cảnh chat và mốc riêng được phép truy cập (ví dụ sổ chuyển phiên v3 đã chọn hoặc phiếu H90/3-chat). Dùng bản ghi đúng người học, phiên, phạm vi và revision nếu có; tìm lại qua lịch sử khi được phép. Khi mâu thuẫn, chưa biết bản nào đúng thì hỏi một dữ kiện để đối chiếu. Giữ nguyên câu đang dở, nấc gợi ý và điểm quay về. Nếu đã trả lời, kiểm lại nguồn rồi phản hồi trên đúng câu trả lời đã ghi. Thiếu mốc thì xin câu đang dở hoặc phiếu, không mở phiên thay thế. Không dùng ghi nhớ chung như bằng chứng mastery.
@@ -50,10 +45,9 @@ M0 chưa đánh giá, M1 nhận biết, M2 tự mô tả đúng, M3 giải thíc
   This repository neither installs it nor proves mobile availability. Only edit a
   verified, authorized match. The shared instruction block works without that
   step wherever the client accepts it.
-- The learner's dot is a hosted assistant with separate instructions and
-  context. It may hand off bounded tasks to ChatGPT or Codex if supported and
-  authorized. Neither a dot's notes nor an ordinary chat's memory guarantees
-  the latest learning checkpoint. Verify the actual state and permissions.
+- Start and resume in the current conversation. A switch to another client
+  requires the learner's choice. Verify the checkpoint and permissions before
+  resuming across chats. Never infer access from a client name or memory.
 - Native delegation needs an available client, model, allowed tools, an actual
   child run and returned findings. A model listing or parsed TOML proves none
   of those together. Switching roles in one conversation gives no independent
@@ -101,8 +95,7 @@ the one perspective that fills a gap. Return one next step and wait for an
 actual answer. Use the learning loop in the shared instruction block,
 subject to the active harness. The following are **optional** advisers for
 existing action names, never a chain of mandatory calls.
-In the table, `chibidemon` denotes the active tutor responsibility even when
-the learner is in another client.
+In the table, `active_tutor` means the assistant in the current conversation.
 
 | Router action | Role if needed | Trigger, bounded result and stop |
 | --- | --- | --- |
@@ -113,7 +106,7 @@ the learner is in another client.
 | `ERROR_REMEDIATION` | `hoc90_socratic_examiner` | Observed error → first break, one hint or a new probe after self-correction. Wait. |
 | `CONTINUE_SOURCE_SPINE` | `hoc90_mechanism_tutor` | Only for depth → one verified causal explanation, its assumptions and a teach-back prompt. |
 | `CROSS_BOOK_EXPANSION` | `hoc90_source_scholar` | One missing bridge → bounded supporting evidence and return. Keep explicit [integration](HOC90_INTEGRATED_ON_DEMAND.md) separate. |
-| `REFERENCE_COVERAGE` | `chibidemon` | Brief orientation only. No child or mastery target. |
+| `REFERENCE_COVERAGE` | `active_tutor` | Brief orientation only. No child or mastery target. |
 | `TRANSFER` | `hoc90_clinical_reasoner` | After mechanism evidence → one [synthetic case](HOC90_CLINICAL_REASONING_SKILLS.md) with private criteria. Wait. No diagnostic advice or automatic credit. |
 
 For disputed evidence, Medical Reviewer checks both originals where authorized.
@@ -164,7 +157,7 @@ for backend coverage. Tests verify references, real routing, synthetic bootstrap
 and the existing H90/2 handoff. They cannot validate tutor outputs or mobile access.
 
 Replay the shared instruction block with synthetic inputs in fresh ordinary
-chat and dot conversations where available, no live writes.
+chat conversations, no live writes. Only test a dot if explicitly selected.
 Check actual replies, including the following cases. Record client, revision
 and any failures outside private learner records.
 
@@ -180,7 +173,7 @@ and any failures outside private learner records.
 | Old protocol, no current authority | Withhold current advice |
 | No agent or connector | Single-chat role, no claim of independent review or simulated access |
 | Interrupted after hint 2, then CONTINUE | Same question, level 2 and return branch. No repeated answer or event |
-| Bare HỌC 90 in ordinary chat, no Project | Use known goal or a verified checkpoint, no Project prerequisite or identity impersonation |
+| Bare HỌC 90 in ordinary chat, no Project or dot | Stay in chat. Use known goal or a verified checkpoint, no Project prerequisite or identity impersonation |
 | Discuss HỌC 90 PR or other unrelated task | Continue the requested non-learning work. No automatic lesson |
-| Move from dot to ordinary chat after answering | Reconcile the private checkpoint and assess the recorded answer after source recheck, no duplicate answer or mastery event |
+| Move between ordinary chats after answering | Reconcile the private checkpoint and assess the recorded answer after source recheck, no duplicate answer or mastery event |
 | Conflicting checkpoints across clients | Ask one reconciliation question. No guessed merge or write |

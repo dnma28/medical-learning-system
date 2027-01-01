@@ -86,13 +86,14 @@ class TestTeamHandoff(unittest.TestCase):
         for prompt in (skill, shared):
             for command in ("“HỌC 90”", "HỌC 90: bắt đầu", "HỌC 90: tiếp tục"):
                 self.assertIn(command, prompt)
-        for term in ("Chibidemon", "H90/3-chat", "SOURCE_GAP", "REVIEW_REQUIRED", "M0", "M7"):
+        for term in ("H90/3-chat", "SOURCE_GAP", "REVIEW_REQUIRED", "M0", "M7"):
             self.assertIn(term, shared)
         # The copyable instructions fit the documented 5,000-character
         # ChatGPT custom-instructions limit for Plus and eligible higher plans.
         self.assertLessEqual(len(shared), 5000)
         for invariant in (
-            "không tự mở buổi học", "Không giả định đang là dot",
+            "không tự mở buổi học", "Mặc định học ngay trong chat hiện tại",
+            "Chỉ dùng dot khi người học chủ động chọn",
             "đúng người học, phiên, phạm vi", "Khi mâu thuẫn",
             "chờ trả lời hay chờ nhận xét", "Nếu đã trả lời, kiểm lại nguồn",
             "Không dùng ghi nhớ chung như bằng chứng mastery",
@@ -101,7 +102,7 @@ class TestTeamHandoff(unittest.TestCase):
             self.assertIn(invariant, shared)
         contract = CONTRACT.read_text(encoding="utf-8")
         for probe in ("Bare HỌC 90 in ordinary chat", "other unrelated task",
-                      "Move from dot to ordinary chat", "Conflicting checkpoints across clients"):
+                      "Move between ordinary chats", "Conflicting checkpoints across clients"):
             self.assertIn(probe, contract)
 
     def test_role_table_covers_actual_router_actions_once(self):
@@ -111,9 +112,9 @@ class TestTeamHandoff(unittest.TestCase):
             r"^\| `([A-Z_]+)` \| `([a-z0-9_]+)` \|", CONTRACT.read_text(encoding="utf-8"), re.M
         )
         self.assertCountEqual([key for key, _ in rows], [action.name for action in AdaptiveAction])
-        self.assertEqual({role for _, role in rows}, LEARNER | {"chibidemon"})
+        self.assertEqual({role for _, role in rows}, LEARNER | {"active_tutor"})
         self.assertEqual(dict(rows)["VERIFY_CURRENT_EVIDENCE"], "hoc90_medical_reviewer")
-        self.assertEqual(dict(rows)["REFERENCE_COVERAGE"], "chibidemon")
+        self.assertEqual(dict(rows)["REFERENCE_COVERAGE"], "active_tutor")
 
     def test_commands_and_interruption_use_one_session(self):
         from medical_learning_system.hoc90 import (

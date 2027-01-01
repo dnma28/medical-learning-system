@@ -34,16 +34,23 @@ class TestHoc90PortableEntry(unittest.TestCase):
                 target = (ROOT / link).resolve()
                 self.assertTrue(target.is_relative_to(ROOT) and target.is_file())
 
+    def test_chat_is_default_across_entry_points(self):
+        for path in ("HOC90.md", "docs/HOC90_AGENT_TEAM.md"):
+            with self.subTest(path=path):
+                text = (ROOT / path).read_text(encoding="utf-8")
+                self.assertIn("Mặc định học ngay trong chat hiện tại", text)
+                self.assertIn("Chỉ dùng dot khi người học chủ động chọn", text)
+
     def test_synthetic_probe_matrix_is_complete(self):
         entry = (ROOT / "HOC90.md").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"^\| P(\d+):", entry, re.MULTILINE),
                          [str(n) for n in range(1, 13)])
 
-    def test_teaching_guidance_reaches_portable_and_dot(self):
+    def test_teaching_guidance_reaches_portable_and_chat(self):
         entry = (ROOT / "HOC90.md").read_text(encoding="utf-8")
         team = (ROOT / "docs/HOC90_AGENT_TEAM.md").read_text(encoding="utf-8")
-        dot = team.split("```text", 1)[1].split("```", 1)[0]
-        for instructions in (entry.split("### 3.")[1].split("### 4.")[0], dot):
+        shared = team.split("```text", 1)[1].split("```", 1)[0]
+        for instructions in (entry.split("### 3.")[1].split("### 4.")[0], shared):
             for cue in ("Purpose-first", "Feynman", "teach-back", "chỉ giảng"):
                 self.assertIn(cue, instructions)
-        self.assertIn("chỗ phép so sánh không còn đúng", dot)
+        self.assertIn("chỗ phép so sánh không còn đúng", shared)
