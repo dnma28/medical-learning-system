@@ -139,7 +139,7 @@ def rank(blocks: list[dict], query: str, *, rerank: bool = False) -> list[dict]:
     return candidates[:5]
 
 
-def lookup(path: Path, first: int, last: int, digest: str, query: str, *, rerank=False) -> dict:
+def pinned_window(path: Path, first: int, last: int, digest: str) -> dict:
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("Missing trusted SHA-256.")
     reader = {
@@ -148,7 +148,11 @@ def lookup(path: Path, first: int, last: int, digest: str, query: str, *, rerank
     }.get(path.suffix.lower())
     if reader is None:
         raise SourceContextUnavailable("Unsupported local format. Use the format-specific review route.")
-    window = reader(path, first, last, expected_sha256=digest)
+    return reader(path, first, last, expected_sha256=digest)
+
+
+def lookup(path: Path, first: int, last: int, digest: str, query: str, *, rerank=False) -> dict:
+    window = pinned_window(path, first, last, digest)
     results = rank(window["evidence"], query, rerank=rerank)
     return {"status": "EVIDENCE_CANDIDATES" if results else "NO_MATCH",
             "sha256": window["sha256"], "window": [first, last],

@@ -88,6 +88,14 @@ Không tạo sổ thay thế, không tìm kiếm hồ sơ riêng của người 
 | HỌC 90 ôn tập / gợi ý | Dùng câu hỏi đang dở hoặc mục ôn có căn cứ; chỉ một nấc gợi ý. Không tự ghi đã ôn. |
 | HỌC 90 dừng | Cung cấp phiếu riêng H90/3-chat, giữ nguyên câu hỏi và bước đang dở. Chỉ append vào sổ đã xác minh nếu có phép ghi và kiểm tra revision/readback; nếu không, trả phiếu trong chat. |
 
+Với chủ đề mở, bắt đầu từ điều người học muốn giải thích hoặc dự đoán.
+Tìm theo từng mắt xích trong toàn bộ phạm vi học liệu được chọn. Nếu người học đã
+chọn mọi học liệu liên quan trên Drive, tìm cả tài liệu ngoài thư mục có chỉ mục.
+Tôn trọng giới hạn của từng yêu cầu. Áp dụng mục 2 của Drive-first để gộp ý trùng,
+kiểm tra mâu thuẫn và nối thành một lời giải. Người học không phải đọc lần lượt từng
+tệp. Nhắc ngắn nguyên lý đã tự giải thích được rồi tập trung vào phần mới. Khi kiểm tra
+độc lập, giữ kín mọi gợi ý đáp án, kể cả sơ đồ, trước khi nhận câu trả lời.
+
 Không cần chỉ mục trước khi học. Nếu có bản đồ/chỉ mục cũ, dùng làm gợi ý
 tìm vị trí, không làm bằng chứng, kiểm lại file ID, phiên bản và trang gốc.
 Không nạp hết PDF, JSON lớn, toàn bộ KG hoặc các tệp snapshot mỗi lượt.
