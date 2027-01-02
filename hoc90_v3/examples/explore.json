@@ -1,0 +1,8 @@
+{
+  "scope": ["sample"],
+  "lenses": [
+    {"lens": "Cấu trúc / Structure", "query": "upstream compartment alpha"},
+    {"lens": "Cơ chế / Mechanism", "query": "pressure marker áp suất"},
+    {"lens": "Biến thể / Transfer", "query": "downstream beta exercise"}
+  ]
+}
