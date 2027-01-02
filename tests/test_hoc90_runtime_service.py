@@ -17,6 +17,8 @@ from medical_learning_system.hoc90.runtime_service import (
 )
 from medical_learning_system.hoc90.session import (
     Hoc90Session,
+    LearningEvent,
+    LearningEventType,
     SessionCheckpoint,
     SessionStage,
     SessionStatus,
@@ -397,3 +399,86 @@ def test_verified_turn_preserves_deferred_queue_and_rejects_stale_evidence():
         session=active, session_start=True, due_eligibility=evidence
     ).decision.action == AdaptiveAction.SOURCE_RECOVERY
     assert not store.saved
+
+
+@pytest.mark.parametrize("change", [
+    "none", "answer", "source", "removed", "checkpoint", "binding", "freshness", "session",
+    "question", "hint", "pending", "recognition",
+])
+def test_revalidate_native_retrieval_before_recording(change):
+    store = Store(resumable=session(SessionStatus.ACTIVE), due_concepts=["target"])
+    if change == "hint":
+        store.resumable.checkpoint.hint_level = 2
+    elif change == "pending":
+        store.resumable.checkpoint.pending_deeptutor_interaction = {"interaction_id": "other"}
+    service = Hoc90RuntimeService(store)
+    item = RetrievalEligibility(
+        source_spine=source_ref().routing_key, evidence_id="ev-costanzo-1",
+        freshness_required=True, freshness_verified=True,
+    )
+    asked = service.resolve_turn(
+        session_start=True, source_context_resolver=StaticResolver(),
+        due_eligibility={"target": item},
+    )
+    assert asked.decision.action == AdaptiveAction.START_RETRIEVAL
+    event = LearningEvent(
+        session_id="session-1", event_type=LearningEventType.RETRIEVAL,
+        concept_id="target", question_id="q1", source_ref=source_ref(), answer_summary="attempt",
+    )
+    resolver = StaticResolver()
+    if change == "source":
+        resolver = StaticResolver(error=SourceContextUnavailable("gone"))
+    elif change == "removed":
+        store.due_concepts.clear()
+    elif change == "question":
+        event.question_id = "q2"
+    elif change == "answer":
+        event.answer_summary = " "
+    elif change == "binding":
+        item = item.model_copy(update={"evidence_id": "other"})
+    elif change == "freshness":
+        item = item.model_copy(update={"freshness_verified": False})
+    elif change == "session":
+        event.session_id = "different"
+    elif change == "checkpoint":
+        store.resumable.checkpoint.hint_level = 2
+    elif change == "recognition":
+        event.metadata["evidence_kind"] = "recognition"
+
+    def validate():
+        return service.validate_retrieval_event(
+            asked=asked, event=event, source_context_resolver=resolver, verified_item=item,
+            asked_question_id="q1",
+        )
+
+    if change == "none":
+        from medical_learning_system.student.models import ConceptMastery
+        from medical_learning_system.student.spaced_retrieval import FsrsSpacedRetrievalScheduler
+
+        event.metadata.update(retrieval_independent=True, retrieval_rating="good")
+        assert validate() is None
+        before = ConceptMastery(concept_id="target")
+        after = FsrsSpacedRetrievalScheduler().apply(mastery=before, event=event)
+        assert after.next_review > event.created_at
+        assert after.mastery_level == before.mastery_level
+    else:
+        with pytest.raises(ValueError):
+            validate()
+    assert not store.saved
+
+
+def test_unpaired_passage_cannot_validate_unrelated_evidence_id():
+    class Mismatched(StaticResolver):
+        def resolve(self, source_ref):
+            found = super().resolve(source_ref)
+            found.evidence_ids.append("wrong")
+            return found
+
+    turn = Hoc90RuntimeService(Store(due_concepts=["target"])).resolve_turn(
+        session=session(SessionStatus.ACTIVE), session_start=True,
+        source_context_resolver=Mismatched(),
+        due_eligibility={"target": RetrievalEligibility(
+            source_spine=source_ref().routing_key, evidence_id="wrong", freshness_required=False,
+        )},
+    )
+    assert turn.decision.action == AdaptiveAction.SOURCE_RECOVERY

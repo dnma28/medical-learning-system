@@ -5,14 +5,14 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field, model_validator
 
-from ..deeptutor_adapter import DeepTutorHoc90Adapter, DeepTutorTask
+from ..deeptutor_adapter import DeepTutorCapability, DeepTutorHoc90Adapter, DeepTutorTask
 from ..deeptutor_runtime import (
     DeepTutorExecutionResult,
     DeepTutorReadingInput,
     DeepTutorRuntimeExecutor,
 )
 from ..learning.router import RoutingDecision
-from .session import Hoc90Session, LearningEvent, SessionCheckpoint, SourceSpineRef
+from .session import Hoc90Session, LearningEvent, SessionCheckpoint, SessionStatus, SourceSpineRef
 
 
 class LearningStateStore(Protocol):
@@ -34,13 +34,16 @@ class DeepTutorSubmission(BaseModel):
     interaction_id: str = Field(min_length=1)
     learner_response: str | None = None
     question_id: str | None = None
-    selected_choice_index: int | None = Field(default=None, ge=0)
+    selected_choice_index: int | None = Field(default=None, ge=0, strict=True)
 
     @model_validator(mode="after")
     def validate_shape(self) -> "DeepTutorSubmission":
         has_text = bool((self.learner_response or "").strip())
-        has_choice = self.question_id is not None and self.selected_choice_index is not None
-        if has_text == has_choice:
+        has_choice = bool((self.question_id or "").strip()) and self.selected_choice_index is not None
+        if not (
+            (has_text and self.selected_choice_index is None)
+            or (has_choice and self.learner_response is None)
+        ):
             raise ValueError(
                 "Provide either learner_response or question_id + selected_choice_index."
             )
@@ -119,7 +122,10 @@ class Hoc90DeepTutorBridge:
                 dict(current.working_mastery_delta) if current else {}
             ),
             open_error_ids=list(current.open_error_ids) if current else [],
-            pending_deeptutor_interaction=self._pending_payload(task, execution),
+            pending_deeptutor_interaction={
+                **self._pending_payload(task, execution),
+                "source_ref": resolved_source_ref.model_dump(mode="json"),
+            },
         )
 
         if session.status.value == "planned":
@@ -139,12 +145,20 @@ class Hoc90DeepTutorBridge:
         submission_payload = submission.model_dump(mode="json", exclude_none=True)
         if submission.learner_response is not None:
             submission_payload["learner_response"] = submission.learner_response.strip()
-        persisted = self.store.get_deeptutor_submission(
-            session_id=session_id, interaction_id=submission.interaction_id
-        )
-        if persisted is not None:
-            if persisted.metadata.get("deeptutor_submission") != submission_payload:
+
+        def readback() -> LearningEvent | None:
+            saved = self.store.get_deeptutor_submission(
+                session_id=session_id, interaction_id=submission.interaction_id
+            )
+            if saved is not None and (
+                saved.session_id != session_id
+                or saved.metadata.get("deeptutor_interaction_id") != submission.interaction_id
+                or saved.metadata.get("deeptutor_submission") != submission_payload
+            ):
                 raise ValueError("Conflicting DeepTutor submission replay.")
+            return saved
+
+        if (persisted := readback()) is not None:
             return persisted
 
         session = self._require_session(session_id)
@@ -152,12 +166,7 @@ class Hoc90DeepTutorBridge:
         pending = checkpoint.pending_deeptutor_interaction if checkpoint else None
         if pending is None or pending.get("interaction_id") != submission.interaction_id:
             # Another request may commit between the event lookup and session read.
-            persisted = self.store.get_deeptutor_submission(
-                session_id=session_id, interaction_id=submission.interaction_id
-            )
-            if persisted is not None:
-                if persisted.metadata.get("deeptutor_submission") != submission_payload:
-                    raise ValueError("Conflicting DeepTutor submission replay.")
+            if (persisted := readback()) is not None:
                 return persisted
         if checkpoint is None or checkpoint.pending_deeptutor_interaction is None:
             raise RuntimeError("The HỌC90 session has no pending DeepTutor interaction.")
@@ -173,6 +182,29 @@ class Hoc90DeepTutorBridge:
         )
         execution = DeepTutorExecutionResult.model_validate(execution_payload)
 
+        quiz = task.capability == DeepTutorCapability.READING_QUIZ
+        source_text = DeepTutorRuntimeExecutor._source_text(task)
+        if (
+            session.status != SessionStatus.PAUSED
+            or execution.interaction_id != submission.interaction_id
+            or self.adapter._capability_for(task.routing_action) == DeepTutorCapability.MLS_NATIVE
+            or execution.source_sha256 != sha256(source_text.encode("utf-8")).hexdigest()
+            or task.capability == DeepTutorCapability.MLS_NATIVE
+            or task.capability != execution.capability
+            or execution.authoritative or task.automatic_mastery_credit
+            or task.may_write_learner_state or task.may_write_medical_truth
+            or execution.evidence_ceiling != task.evidence_ceiling
+            or task.evidence_ceiling != ("M1" if quiz else None)
+            or quiz != (submission.selected_choice_index is not None)
+            or checkpoint.source_ref is None
+            or (
+                "source_ref" in pending
+                and SourceSpineRef.model_validate(pending["source_ref"]) != checkpoint.source_ref
+            )
+            or (task.concept_ids and checkpoint.concept_id != task.concept_ids[0])
+        ):
+            raise ValueError("Stale or ineligible DeepTutor checkpoint. Review before submission.")
+
         if submission.learner_response is not None:
             event = self.executor.build_response_event_candidate(
                 session_id=session_id,
@@ -185,6 +217,20 @@ class Hoc90DeepTutorBridge:
                 hint_level=checkpoint.hint_level,
             )
         else:
+            questions = [
+                q for q in execution.payload.get("questions", [])
+                if q.get("id") == submission.question_id
+            ]
+            correct = execution.private_evaluation.get("answer_key", {}).get(submission.question_id)
+            if (
+                len(questions) != 1
+                or not isinstance(questions[0].get("choices"), list)
+                or type(correct) is not int
+                or not 0 <= correct < len(questions[0]["choices"])
+                or submission.selected_choice_index is None
+                or submission.selected_choice_index >= len(questions[0]["choices"])
+            ):
+                raise ValueError("Invalid quiz question, choice or evaluation key.")
             event = self.executor.build_quiz_answer_event_candidate(
                 session_id=session_id,
                 task=task,
@@ -207,11 +253,18 @@ class Hoc90DeepTutorBridge:
             update={"pending_deeptutor_interaction": None}
         )
         resumed = session.model_copy(update={"checkpoint": cleared}).resume()
-        return self.store.commit_deeptutor_submission(
-            event=event,
-            resumed_session=resumed,
-            interaction_id=submission.interaction_id,
-        )
+        try:
+            return self.store.commit_deeptutor_submission(
+                event=event,
+                resumed_session=resumed,
+                interaction_id=submission.interaction_id,
+            )
+        except TimeoutError:
+            # Never repeat an ambiguous write. Only the matching committed event
+            # can confirm success. On unknown outcome keep the original timeout.
+            if (persisted := readback()) is not None:
+                return persisted
+            raise
 
     @staticmethod
     def _stable_submission_event_id(session_id: str, interaction_id: str) -> str:
